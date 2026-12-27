@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Karo-Bube – nah am Original</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { min-height: 100vh; padding: 20px; display: flex; flex-wrap: wrap; gap: 28px; justify-content: center; align-items: flex-start;
+         font: 14px system-ui, sans-serif; color: #f4efe2; background: #0f4a2e; }
+  canvas, img { display: block; image-rendering: pixelated; }
+  img { image-rendering: auto; }
+  .big { height: min(90vh, 900px); aspect-ratio: 160 / 302; }
+  .small { width: 80px; height: 151px; }
+  figcaption { opacity: .75; margin-top: 6px; }
+</style>
+</head>
+<body>
+<figure><canvas id="big" class="big" width="160" height="300" role="img" aria-label="Karo-Bube als Pixel Art"></canvas><figcaption>Pixel Art</figcaption></figure>
+<figure><img class="big" src="../docs/input/card_pictures/KaroBube.png" alt="Originalkarte"><figcaption>Original (vergrößert)</figcaption></figure>
+<figure><canvas id="small" class="small" width="160" height="300"></canvas><figcaption>Spielgröße</figcaption></figure>
+<script>
+"use strict";
+const W = 160, H = 150;
+
+// Farbrampen, jeweils dunkel -> hell
+const R = {
+  white:  ["#c9ced2","#e9edef","#ffffff","#ffffff"],
+  red:    ["#6e0a10","#b01016","#e0181c","#f4423a"],
+  turq:   ["#05585e","#0a9096","#14c0c4","#62e0de"],
+  teal:   ["#043c3a","#066560","#0b8c82","#2ab0a0"],
+  yellow: ["#a87400","#e0ae00","#ffe00c","#fff36a"],
+  gold:   ["#8a4c00","#d07c04","#f5a814","#ffd24a"],
+  green:  ["#0d4d12","#1e7d1e","#34ae2a","#72d254"],
+  skin:   ["#8a4420","#cf8644","#f2bc6e","#ffdc9c"],
+  hair:   ["#3a0a08","#6e140e","#a3241a","#cc4a30"],
+  steel:  ["#14506e","#2488ac","#4cc0da","#b4ecf6"],
+  paper:  ["#ffffff"],
+};
+const INK = "#140a10";
+
+const grid = Array.from({ length: H }, () => Array(W).fill(null));
+const set = (x, y, c) => { if (x >= 0 && x < W && y >= 0 && y < H) grid[y][x] = c; };
+const BAYER = [[0,8,2,10],[12,4,14,6],[3,11,1,9],[15,7,13,5]];
+const clamp = v => Math.max(0, Math.min(1, v));
+
+// Ton aus einer Rampe wählen; nur nahe den Stufengrenzen wird gerastert (dezentes Dithering)
+function tone(ramp, v, x, y) {
+  const t = clamp(v) * (ramp.length - 1);
+  const f = t - Math.floor(t);
+  const g = clamp((f - .3) / .4);
+  return ramp[Math.min(ramp.length - 1, Math.floor(t) + (g > (BAYER[y & 3][x & 3] + .5) / 16 ? 1 : 0))];
+}
+
+// --- Formen ---
+const poly = pts => (x, y) => {
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const [xi, yi] = pts[i], [xj, yj] = pts[j];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+};
+const oval = (cx, cy, rx, ry, a = 0) => (x, y) => {
+  const c = Math.cos(a), s = Math.sin(a), dx = x - cx, dy = y - cy;
+  return ((dx * c + dy * s) / rx) ** 2 + ((dy * c - dx * s) / ry) ** 2 <= 1;
+};
+const tube = (pts, r0, r1 = r0) => (x, y) => pts.slice(1).some(([bx, by], i) => {
+  const [ax, ay] = pts[i], dx = bx - ax, dy = by - ay;
+  const t = clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy));
+  const along = (i + t) / (pts.length - 1);
+  return Math.hypot(x - ax - t * dx, y - ay - t * dy) <= r0 + (r1 - r0) * along;
+});
+
+// --- Plastisches Schattieren: Höhe aus dem Randabstand, Licht von oben links ---
+const LIGHT = (() => { const v = [-.55, -.6, .58], n = Math.hypot(...v); return v.map(a => a / n); })();
+
+// blobs: [cx, cy, rx, ry, stärke] – weiche Aufhellung (+) oder Schatten (-)
+function paint(inside, ramp, { round = 8, base = .16, gain = .84, spec = 0, outline = true, tex, blobs = [] } = {}) {
+  const mask = new Uint8Array(W * H), d = new Float32Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++)
+    if (inside(x + .5, y + .5)) { mask[y * W + x] = 1; d[y * W + x] = 999; }
+  const at = (x, y) => (x < 0 || x >= W) ? 0 : (y < 0 ? 0 : d[Math.min(y, H - 1) * W + x]); // unten offen
+  for (const dir of [1, -1])
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+      const x = dir > 0 ? i : W - 1 - i, y = dir > 0 ? j : H - 1 - j;
+      if (!mask[y * W + x]) continue;
+      d[y * W + x] = Math.min(d[y * W + x], at(x - dir, y) + 1, at(x, y - dir) + 1,
+                              at(x - dir, y - dir) + 1.41, at(x + dir, y - dir) + 1.41);
+    }
+  let h = d.map(v => { const k = Math.min(v, round) / round; return round * Math.sqrt(k * (2 - k)); });
+  for (let pass = 0; pass < 2; pass++) {
+    const s = h.slice();
+    for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+      const i = y * W + x;
+      if (mask[i]) s[i] = (h[i] * 4 + (h[i-1] + h[i+1] + h[i-W] + h[i+W]) * 2 + h[i-W-1] + h[i-W+1] + h[i+W-1] + h[i+W+1]) / 16;
+    }
+    h = s;
+  }
+  const hh = (x, y) => h[Math.max(0, Math.min(H - 1, y)) * W + Math.max(0, Math.min(W - 1, x))];
+  const has = (x, y) => y >= H || (x >= 0 && x < W && y >= 0 && mask[y * W + x]);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if (!mask[y * W + x]) continue;
+    const nx = (hh(x - 1, y) - hh(x + 1, y)) / 2, ny = (hh(x, y - 1) - hh(x, y + 1)) / 2;
+    const len = Math.hypot(nx, ny, 1);
+    const dot = Math.max(0, (nx * LIGHT[0] + ny * LIGHT[1] + LIGHT[2]) / len);
+    let v = base + gain * dot + spec * dot ** 12;
+    if (tex) v += tex(x, y);
+    for (const [cx, cy, rx, ry, k] of blobs) v += k * Math.exp(-(((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2) * 1.6);
+    let c = tone(ramp, v, x, y);
+    // Kontur: auf der Schattenseite fast schwarz, auf der Lichtseite nur dunkler Ton
+    if (outline) {
+      if (!has(x + 1, y) || !has(x, y + 1)) c = INK;
+      else if (!has(x - 1, y) || !has(x, y - 1)) c = ramp[1];
+    }
+    grid[y][x] = c;
+  }
+}
+
+// Linie mit 1 px Breite
+function line(pts, color) {
+  for (let i = 1; i < pts.length; i++) {
+    const [ax, ay] = pts[i - 1], [bx, by] = pts[i];
+    const n = Math.max(Math.abs(bx - ax), Math.abs(by - ay), 1);
+    for (let s = 0; s <= n; s++) set(Math.round(ax + (bx - ax) * s / n), Math.round(ay + (by - ay) * s / n), color);
+  }
+}
+// Handgesetzte Pixel: Zeichenkette je Zeile, "." = durchsichtig
+function sprite(x0, y0, rows, colors) {
+  rows.forEach((row, y) => [...row].forEach((ch, x) => { if (ch !== ".") set(x0 + x, y0 + y, colors[ch]); }));
+}
+// Falten: weiche Streifen entlang von Linien
+const folds = list => (x, y) => list.reduce((sum, [ax, ay, bx, by, w, k]) => {
+  const dx = bx - ax, dy = by - ay, t = clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy));
+  const dist = Math.hypot(x - ax - t * dx, y - ay - t * dy);
+  return sum + k * Math.exp(-((dist / w) ** 2)) - k * .7 * Math.exp(-(((dist - w * 1.8) / w) ** 2));
+}, 0);
+const velvet = (x, y) => (((x * 73 + y * 151) ^ (x * y)) % 17 < 2 ? .07 : 0);
+
+
+// Koordinaten = Pixel der 8-fach vergrößerten Vorlage, /4 ergibt das 160×300-Raster
+const q = pts => pts.map(([x, y]) => [x / 4, y / 4]);
+const area = (pts, ramp, o = {}) => paint(poly(q(pts)), ramp, { round: 5, base: .2, gain: .68, ...o });
+const stroke = (pts, color = INK) => line(q(pts).map(p => p.map(Math.round)), color);
+const fold = (...list) => folds(list.map(([ax, ay, bx, by]) => [ax / 4, ay / 4, bx / 4, by / 4, 1.6, .28]));
+function star(cx, cy, r1, r2) {
+  return Array.from({ length: 16 }, (_, i) => {
+    const r = i % 2 ? r2 : r1, a = i * Math.PI / 8;
+    return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+  });
+}
+
+// c = Farbverteilung; die beiden Kartenhälften der Vorlage unterscheiden sich
+function draw(c) {
+  grid.forEach(row => row.fill("#ffffff"));
+
+  // Hellebarde
+  paint(tube(q([[470,185],[527,600]]), 2.4), R.red, { round: 2.4 });
+  area([[474,62],[490,100],[488,130],[500,155],[482,192],[466,158],[470,132],[458,104]], R.steel, { round: 3, spec: .4 });
+  area([[494,155],[515,140],[522,95],[550,130],[563,188],[552,240],[522,278],[530,228],[514,202],[490,204]], R.steel, { spec: .4 });
+  area([[470,162],[452,172],[438,168],[440,210],[454,200],[476,200]], R.steel, { round: 3 });
+  stroke([[476,70],[481,185]], R.steel[3]);
+
+  // Haare, Hals, Gesicht im Profil nach rechts
+  area([[245,130],[285,112],[338,115],[330,142],[315,165],[318,215],[300,255],[265,252],[234,218],[230,165]], R.hair,
+    { tex: fold([250,150,262,240], [285,130,300,175]) });
+  area([[292,230],[348,250],[345,295],[295,280]], R.skin, { outline: false });
+  area([[318,118],[388,120],[392,146],[400,162],[422,190],[402,198],[400,212],[394,224],[396,244],[378,264],[345,264],[318,252],[305,225],[310,165]], R.skin,
+    { round: 7, base: .3, gain: .62 });
+  area([[292,180],[308,176],[316,192],[310,216],[296,214],[289,196]], R.skin, { round: 3 });
+  for (const [x, y] of [[345,198],[350,194],[358,196],[352,202],[344,206],[360,204]]) set(x / 4 | 0, y / 4 | 0, "#ee7426");  // Wange
+  stroke([[356,148],[372,143],[392,148]], R.hair[0]);
+  sprite(91, 40, ["ddd.", "wdd.", ".s.."], { d: INK, w: "#ffffff", s: R.skin[1] });
+  stroke([[398,210],[390,212]], R.skin[0]);
+  area([[352,220],[380,210],[396,220],[408,236],[416,256],[398,246],[380,240],[350,236]], R.hair, { round: 3 });
+  stroke([[368,246],[388,250]], R.red[1]);
+
+  // Kappe mit grünem Band
+  area([[188,92],[202,58],[255,32],[340,26],[412,34],[428,68],[418,104],[390,128],[388,96],[330,84],[262,96],[232,124],[198,112]], c.cap,
+    { round: 8, spec: .12, tex: fold([230,70,300,50], [360,45,415,75]) });
+  area([[232,112],[270,92],[332,86],[394,96],[392,124],[330,112],[276,118],[240,138]], R.green, { round: 3 });
+
+  // Hemd mit schwarzem Stern
+  area([[258,262],[300,262],[348,292],[402,340],[410,520],[300,532],[288,390]], R.yellow, { tex: fold([300,290,330,360]) });
+  paint(poly(q(star(368, 418, 52, 20))), [INK, INK], {});
+  paint(poly(q(star(360, 478, 24, 10))), [INK, INK], {});
+  for (const [x, y] of [[92,104],[91,104],[92,105]]) set(x, y, R.yellow[2]);
+  stroke([[300,300],[345,335],[352,370]]); stroke([[318,290],[360,320],[385,350]]);
+
+  // Mantel und Aufschläge
+  area([[196,278],[252,268],[298,332],[334,420],[352,524],[232,528],[212,430],[150,372],[122,322],[156,290]], c.coat,
+    { round: 10, tex: fold([180,300,290,430], [230,290,320,450], [240,450,270,520]) });
+  area([[402,338],[444,352],[462,420],[440,508],[398,522]], c.coat, { tex: fold([420,370,430,490]) });
+  area([[150,378],[215,362],[262,420],[305,522],[215,540],[178,470]], c.lining, { tex: fold([180,390,250,500]) });
+  area([[238,236],[278,238],[304,278],[348,298],[354,336],[300,314],[248,284],[212,284]], R.red, { round: 4 });
+  area([[344,286],[390,306],[424,344],[402,366],[374,322]], R.red, { round: 3 });
+
+  // Arm in die Hüfte gestützt, Spitzenmanschette, Hand
+  area([[126,312],[188,330],[145,420],[112,466],[176,522],[150,574],[62,505],[28,458],[48,396],[86,340]], c.sleeve,
+    { round: 11, spec: .1, tex: fold([70,400,100,470], [95,350,130,380], [90,490,140,530]) });
+  // Rock, Gürtel, gelbe Zeichen
+  area([[196,536],[434,530],[452,604],[190,604]], c.skirt, { round: 8, tex: fold([250,550,240,604], [310,550,320,604]) });
+  area([[428,520],[470,508],[502,604],[448,604]], c.coat, {});
+  area([[194,518],[262,500],[424,502],[440,540],[264,540],[202,562]], R.gold, { round: 5, spec: .3 });
+  stroke([[200,534],[264,518],[432,520]], R.red[1]);
+  sprite(84, 138, ["yyyyy.yyyyy", "yy.......yy", "yyyy...yyyy", "yy.......yy", "yy.......yy", "yyyyy.yyyyy"], { y: R.yellow[2] });
+
+  area([[126,522],[152,506],[164,514],[178,500],[186,518],[200,522],[192,536],[206,552],[188,558],[190,576],[168,570],[154,586],[146,568],[132,566],[138,548],[122,540]], R.white, { round: 3 });
+  area([[178,540],[212,528],[232,548],[238,578],[216,604],[182,604]], R.skin, { round: 4 });
+  stroke([[196,556],[228,552]], R.skin[0]); stroke([[194,574],[230,574]], R.skin[0]);
+
+  stroke([[140,530],[162,548],[188,532]], '#8d9294'); stroke([[150,572],[164,552],[184,574]], '#8d9294');
+
+  // Arm mit Hellebarde
+  area([[402,352],[446,378],[478,448],[536,424],[566,474],[522,516],[448,518],[412,440]], c.sleeve,
+    { round: 9, spec: .1, tex: fold([430,400,478,490], [480,500,540,460]) });
+  area([[528,420],[548,412],[556,394],[566,408],[586,404],[578,422],[594,438],[574,446],[576,468],[558,462],[546,482],[538,460],[524,456]], R.white, { round: 3 });
+  stroke([[540,426],[556,450],[584,420]], '#8d9294'); stroke([[534,460],[556,450],[566,472]], '#8d9294'); stroke([[556,450],[590,442]], '#8d9294');
+  area([[484,346],[520,336],[548,372],[550,416],[522,432],[490,420],[480,384]], R.skin, { round: 5 });
+  for (const y of [362,382,402]) stroke([[482,y],[522,y - 6]], R.skin[0]);
+
+  // Karo
+  paint(poly(q([[105,54],[135,98],[172,132],[135,168],[105,212],[75,168],[38,132],[75,98]])), [R.red[2], R.red[2]], { outline: false });
+  return grid.map(row => row.slice());
+}
+
+const upper = draw({ cap: R.red, sleeve: R.turq, coat: R.teal, lining: R.red, skirt: R.red });
+const lower = draw({ cap: R.turq, sleeve: R.red, coat: R.turq, lining: R.teal, skirt: R.teal });
+
+function render(canvas) {
+  const ctx = canvas.getContext("2d");
+  const put = (x, y, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, 1, 1); };
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    put(x, y, upper[y][x]);
+    put(W - 1 - x, 2 * H - 1 - y, lower[y][x]);
+  }
+  for (let x = 0; x < W; x++) put(x, H - 1, "#6c7072");
+  const RAD = 10;
+  for (let y = 0; y < 2 * H; y++) for (let x = 0; x < W; x++) {
+    const dx = Math.max(RAD - x - .5, x + .5 - (W - RAD), 0), dy = Math.max(RAD - y - .5, y + .5 - (2 * H - RAD), 0);
+    const edge = dx && dy ? RAD - Math.hypot(dx, dy) : Math.min(x, W - 1 - x, y, 2 * H - 1 - y) + .5;
+    if (edge < 0) ctx.clearRect(x, y, 1, 1);
+    else if (edge < 1.1) put(x, y, "#8d9294");
+  }
+}
+render(document.getElementById("big"));
+render(document.getElementById("small"));
+</script>
+</body>
+</html>

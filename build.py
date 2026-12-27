@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 XLSX = ROOT / "docs/input/cego_defintitionen.xlsx"
-PICTURES = ROOT / "docs/input/card_pictures"
+PICTURES = ROOT / "assets/pixel_cards"  # erzeugt von build_pixel.py
 NS = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
 
 # Abweichende Schreibweisen in der Excel -> Dateiname des Bildes.
