@@ -241,8 +241,8 @@ def court_card(suit, rows):
             print(f"  Hinweis: Eckzeichen nicht ersetzt ({suit} {sorted((len(g), min(x for x, _ in g), min(y for _, y in g), max(x for x, _ in g), max(y for _, y in g)) for g in components(mask))[-3:]}, {'unten' if flip else 'oben'})")
             continue
         _, ax, ay, bx, by = max(boxes)
-        for y in range(ay - 1, by + 2):
-            for x in range(ax - 1, bx + 2):
+        for y in range(max(3, ay - 4), by + 5):
+            for x in range(max(3, ax - 2), bx + 3):
                 px, py = at(x, y)
                 card[py][px] = WHITE
         cx, cy = (ax + bx + 1) / 2, (ay + by + 1) / 2
@@ -363,13 +363,11 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     names = sorted(p.stem for p in SRC.glob("*.png"))
     for name in names:
-        if name == "KaroBube":
-            continue  # handgezeichnet, siehe tools/export_karobube.js
         png.write(OUT / f"{name}.png", finish(build(name)))
     cards = "\n".join(f'<figure><img src="../assets/pixel_cards/{n}.png" alt="{n}"><figcaption>{n}</figcaption></figure>'
                       for n in names)
     (ROOT / "prototype/pixel_deck.html").write_text(GALLERY.format(count=len(names), cards=cards), encoding="utf-8")
-    print(f"{len(names) - 1} Karten erzeugt")
+    print(f"{len(names)} Karten erzeugt")
 
 
 if __name__ == "__main__":
