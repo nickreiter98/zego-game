@@ -31,7 +31,7 @@ type Answer = Game | { status: number; detail?: string } | 'down';
 export type Request = { method: string; url: string; body?: any };
 
 /** Answers are used up in order; `'down'` is a refused connection. */
-export function fakeServer(script: { create?: Answer[]; act?: Answer[]; read?: Answer[]; rounds?: Answer[] }) {
+export function fakeServer(script: { create?: Answer[]; act?: Answer[]; read?: Answer[]; rounds?: Answer[]; cards?: typeof CARDS }) {
   const requests: Request[] = [];
   let down = false;
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
@@ -39,7 +39,7 @@ export function fakeServer(script: { create?: Answer[]; act?: Answer[]; read?: A
     requests.push({ method, url, body: init?.body ? JSON.parse(init.body as string) : undefined });
     await new Promise((done) => setTimeout(done, 5));
     if (down) throw new TypeError('Failed to fetch');
-    if (url === '/api/cards') return json(200, CARDS);
+    if (url === '/api/cards') return json(200, script.cards ?? CARDS);
     const queue = url === '/api/games' ? script.create : url.endsWith('/rounds') ? script.rounds
       : method === 'POST' ? script.act : script.read;
     const answer = queue?.shift();
