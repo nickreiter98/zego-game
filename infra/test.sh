@@ -46,7 +46,7 @@ boot() { # failing command or "none"
 echo "$cmd \$*" >>"$TMP/boot/calls"
 [ "$cmd" != "$1" ] || exit 1
 [ "$cmd" != git ] || mkdir -p "$TMP/boot/opt/cego"
-[ "$cmd" != python3 ] || echo 203.0.113.10
+[ "$cmd" != python3 ] || echo "${PUBLIC_IP_STUB:-203.0.113.10}"
 STUB
         /bin/chmod +x "$TMP/boot/bin/$cmd"
     done
@@ -72,6 +72,12 @@ test_4_stops_at_first_error() {
     boot git
     [ $? = 1 ] || { echo "script did not fail"; return 1; }
     ! grep -q '^docker compose' "$TMP/boot/calls"
+}
+
+test_4_waits_for_elastic_ip() {
+    # Until the metadata shows the Elastic IP, nothing is installed and the script fails.
+    PUBLIC_IP_STUB=198.51.100.99 boot none >/dev/null 2>&1 && { echo "went on with the wrong IP"; return 1; }
+    ! grep -q '^apt-get' "$TMP/boot/calls"
 }
 
 # Runs deploy.sh or smoke.sh with stubbed terraform, aws and curl.
@@ -142,6 +148,7 @@ check "2 no other access" test_2_no_other_access
 check "3 no other record" test_3_no_other_record
 check "4 first boot" test_4_first_boot
 check "4 stops at first error" test_4_stops_at_first_error
+check "4 waits for the Elastic IP" test_4_waits_for_elastic_ip
 check "5 smoke.sh passes" test_5_smoke_passes
 check "5 smoke.sh fails with a message" test_5_smoke_fails_with_message
 check "6 deploy.sh updates" test_6_update
