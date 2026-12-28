@@ -1,6 +1,7 @@
 // Die Schwarzwälder Stube. The server decides everything; this only shows views and sends actions.
 import { useState } from 'react';
 import Hand from './components/Hand';
+import OpenCards from './components/OpenCards';
 import Plaque from './components/Plaque';
 import Sheet from './components/Sheet';
 import Table from './components/Table';
@@ -47,6 +48,7 @@ export default function App() {
       <Table cards={cards} shown={shown} bubbles={bubbles} bid={currentBid(view)} inert={modal} over={!!view.result && idle} />
 
       <footer className={idle && shown.toMove === 0 && !view.result ? 'turn' : ''} inert={modal}>
+        <OpenCards cards={cards} shown={shown} />
         <div className="prompt" aria-live="polite">
           <span data-testid="prompt-text" className={idle && error ? 'error' : ''}>{hint}</span>
           {idle && view.phase === 'bid' && view.legal_actions.map((a) => (

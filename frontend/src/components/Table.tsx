@@ -1,4 +1,4 @@
-// The oval table: the three opponents, the Leger, the contract, open cards and the trick.
+// The oval table: the three opponents, the Leger, the contract and the trick.
 import { useState } from 'react';
 import { Card, NAMES } from '../api';
 import type { Shown } from '../shown';
@@ -11,12 +11,8 @@ type Props = {
 };
 
 export default function Table({ cards, shown, bubbles, bid, over, inert }: Props) {
-  const { declarer, contract, sizes, table, legerSize, toMove, laid, openHand, lastTrick } = shown;
+  const { declarer, contract, sizes, table, legerSize, toMove, lastTrick } = shown;
   const [looking, setLooking] = useState(false);
-  // What the others may see of the declarer's cards. Your own are in your hand.
-  const open = openHand && openHand.seat !== 0 ? { ...openHand, label: 'Offene Hand' }
-    : declarer && laid.length ? { seat: declarer, cards: laid, label: 'Offen' } : null;
-
   return (
     <main className="table" inert={inert}>
       <div className="felt">
@@ -43,13 +39,6 @@ export default function Table({ cards, shown, bubbles, bid, over, inert }: Props
           <small>Leger · {legerSize}</small>
         </>}
       </div>
-
-      {open && (
-        <div className="open-cards" role="group" aria-label={`${open.label} von ${NAMES[open.seat]}`}>
-          <small>{open.label} · {NAMES[open.seat]}</small>
-          <span>{open.cards.map((id) => <img key={id} src={cards[id].img} alt={cards[id].name} title={cards[id].name} />)}</span>
-        </div>
-      )}
 
       {[0, 1, 2, 3].map((seat) => <div key={seat} className={`slot slot-${seat}`} data-spot={`trick-${seat}`} />)}
       {table.map(({ seat, card }) => (
