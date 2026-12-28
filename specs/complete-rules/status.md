@@ -1,6 +1,6 @@
 # complete-rules: status
 
-- Phase: 6 (user review)
+- Phase: 8 (merge)
 - Task type: backend and UI
 - Base commit: d59bc68 (origin/main)
 - Branch: feat/complete-rules
