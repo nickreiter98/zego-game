@@ -42,6 +42,20 @@ describe('2. new game', () => {
   });
 });
 
+describe('movement', () => {
+  it('deals from the Leger to the seats already when the page opens', async () => {
+    const flights = vi.fn(() => ({ finished: Promise.resolve() }));
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+    Element.prototype.animate = flights as never;
+    fakeServer({ create: [game(view())] });
+    render(<App />);
+    await until('Deine Ansage:');
+    expect(flights).toHaveBeenCalledTimes(12);
+    delete (Element.prototype as Partial<Element>).animate;
+  });
+});
+
 const cegoEvents = [ev('fort', 0), ev('fort', 1), ev('fort', 2), ev('fort', 3), ev('contract', 0, { name: 'Cego' })];
 const keepView = view({
   phase: 'keep', declarer: 0, contract: 'Cego',

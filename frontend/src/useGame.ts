@@ -109,7 +109,7 @@ export function useGame() {
   async function deal(next: Game) {
     setActivity('dealing');
     put(beforeDeal(next.view));
-    setGame(next);
+    flushSync(() => setGame(next));  // on page load there is no table until now, and the flights need one
     setRound((n) => n + 1);
     cuckoo();
     if (!reducedMotion()) {
