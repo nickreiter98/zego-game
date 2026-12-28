@@ -24,9 +24,14 @@ npm install
 npm run dev        # http://localhost:5173
 ```
 
+## Training
+
+The app opens on a start page: **Training** (`#training/N`, a textbook of 12 chapters) or **Spielen** (`#spielen`).
+At the table, **Spielformen** lists all games at a glance. Exercises follow, see `specs/training/spec.md`.
+
 ## Test
 
-After the setup above, one command runs the backend tests, the frontend tests and the build:
+After the setup above, one command runs all tests (backend and frontend), the type check and the build:
 
 ```sh
 ./test.sh

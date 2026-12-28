@@ -9,15 +9,15 @@ export default function Dialog({ label, onEscape, children }: { label: string; o
     if (event.key === 'Escape') onEscape?.();
     if (event.key !== 'Tab') return;
     event.preventDefault();
-    const buttons = [...box.current!.querySelectorAll('button')];
-    const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
+    const buttons = [...box.current!.querySelectorAll<HTMLElement>('button, summary, a[href]')];
+    const at = buttons.indexOf(document.activeElement as HTMLElement);
     const next = at < 0 ? 0 : (at + (event.shiftKey ? -1 : 1) + buttons.length) % buttons.length;
     buttons[next].focus();
   }
 
   return (
     // a click beside the buttons would take the focus out of the plaque
-    <div className="overlay" onKeyDown={keys} onMouseDown={(e) => !(e.target as Element).closest('button') && e.preventDefault()}>
+    <div className="overlay" onKeyDown={keys} onMouseDown={(e) => !(e.target as Element).closest('button, summary, a') && e.preventDefault()}>
       <div className="plaque" ref={box} role="dialog" aria-modal="true" aria-label={label}>{children}</div>
     </div>
   );

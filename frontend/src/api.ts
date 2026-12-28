@@ -51,3 +51,8 @@ export async function request<T>(url: string, body?: unknown): Promise<T> {
   }
   return data;
 }
+
+/** The card ids from the server's card list, in German: "Truck07" is Trumpf 7, "Pig-Hanor" the Pik König. */
+export const germanName = (id: string) => id
+  .replace(/^Truck0?/, 'Trumpf ').replace('Gstiess', 'Gstieß').replace('Geiss', 'Geiß')
+  .replace('Pig', 'Pik').replace('Hanor', 'König').replace('Bue', 'Bube').replace(/-0?/, ' ');

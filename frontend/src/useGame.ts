@@ -1,7 +1,7 @@
 // Talks to the server and replays its events one by one.
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { Action, ApiError, Card, Game, GameEvent, request } from './api';
+import { Action, ApiError, Card, Game, GameEvent, germanName, request } from './api';
 import { fly, reducedMotion, wait } from './fx/flight';
 import { cuckoo, fanfare, knock, snap } from './fx/sound';
 import { beforeDeal, fromView, Shown, step, without } from './shown';
@@ -31,6 +31,7 @@ export function useGame() {
   const faces = useRef<Record<number, Card>>({});
   const table = useRef<Shown | null>(null);
   const played = useRef(new Set<string>());
+  const left = useRef(false);  // the table is gone: a replay still running must not touch the next one
 
   function put(next: Shown) {
     table.current = next;
@@ -46,6 +47,7 @@ export function useGame() {
 
   async function replay(events: GameEvent[]) {
     for (const event of events) {
+      if (left.current) return;
       const { seat, type } = event;
       const now = table.current!;
       if (type === 'karte') {
@@ -55,15 +57,18 @@ export function useGame() {
         const after = step(now, event);
         put({ ...after, table: now.table });
         await flight;
+        if (left.current) return;
         snap();
         put(after);
         await wait(160);
       } else if (type === 'trick') {
         await wait(900);
+        if (left.current) return;
         const flights = now.table.map((play) =>
           fly(faces.current[play.card].img, spot(`trick-${play.seat}`), spot(`seat-${seat}`), { duration: 450 }));
         put({ ...now, table: [] });
         await Promise.all(flights);
+        if (left.current) return;
         put(step(now, event));
       } else {
         put(step(now, event));
@@ -81,6 +86,7 @@ export function useGame() {
 
   /** Snaps the table to the server's view and celebrates a finished round once. */
   function settle(next: Game) {
+    if (left.current) return;
     put(fromView(next.view));
     setGame(next);
     setBubbles(saidIn(next.view));
@@ -121,6 +127,7 @@ export function useGame() {
       }
       await Promise.all(flights);
     }
+    if (left.current) return;
     put({ ...table.current!, hand: next.view.hand, sizes: [11, 11, 11, 11] });
     await wait(500);
     setActivity('moving');
@@ -131,7 +138,7 @@ export function useGame() {
   async function loadCards() {
     if (Object.keys(faces.current).length) return;
     const list = await request<Card[]>('/api/cards');
-    faces.current = Object.fromEntries(list.map((c) => [c.id, c]));
+    faces.current = Object.fromEntries(list.map((c) => [c.id, { ...c, name: germanName(c.name) }]));
     setCards(faces.current);
   }
 
@@ -187,6 +194,10 @@ export function useGame() {
   const nextRound = () => exclusive(async () => deal(await post('rounds', {})));
 
   const started = useRef(false);
+  useEffect(() => {
+    left.current = false;
+    return () => { left.current = true; };
+  }, []);
   useEffect(() => {
     if (started.current) return;
     started.current = true;

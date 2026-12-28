@@ -1,5 +1,5 @@
 // The back wall of the Stube: sign and cuckoo clock, window, slate.
-import { useState } from 'react';
+import { ReactNode, useState } from 'react';
 import { NAMES, View } from '../api';
 import { isMuted, setMuted } from '../fx/sound';
 import { signed } from '../text';
@@ -8,15 +8,16 @@ import Landscape from './Landscape';
 
 type Props = {
   deals: number; view: View; tricks: number[]; disabled: boolean; inert: boolean;
-  onNew: () => void; onSheet: () => void;
+  onNew: () => void; onSheet: () => void; onForms: () => void;
+  nav: ReactNode;
 };
 
-export default function Wall({ deals, view, tricks, disabled, inert, onNew, onSheet }: Props) {
+export default function Wall({ deals, view, tricks, disabled, inert, onNew, onSheet, onForms, nav }: Props) {
   const [muted, setState] = useState(isMuted);
   return (
     <header className="wall" inert={inert}>
       <div className="clock-side">
-        <div className="sign"><h1>Cego</h1><p>Schwarzwälder Stube</p></div>
+        <div className="sign"><h1>Cego</h1><p>Schwarzwälder Stube</p>{nav}</div>
         {/* the key restarts the cuckoo on every new deal */}
         <Clock key={deals} />
       </div>
@@ -40,6 +41,7 @@ export default function Wall({ deals, view, tricks, disabled, inert, onNew, onSh
         </div>
         <div className="buttons">
           <button className="wood" onClick={onSheet}>Tafel</button>
+          <button className="wood" onClick={onForms}>Spielformen</button>
           <button className="wood" onClick={onNew} disabled={disabled}>Neues Spiel</button>
           <button className="wood" onClick={() => { setMuted(!muted); setState(!muted); }}>
             {muted ? 'Ton aus' : 'Ton an'}

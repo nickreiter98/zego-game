@@ -23,6 +23,13 @@ Each layer only uses the ones below it.
 3. **A seat is a human or a bot.** Both get the same view and legal actions, so bots cannot cheat and friends can take their seats.
 4. **`apply(state, action) -> (state, events)`** returns a new state. The frontend replays the events; WebSockets can later push the same ones.
 
+## Frontend
+
+`App.tsx` reads the address (`location.hash`): start page, textbook (`#training/N`) or table (`#spielen`), and
+keeps the ticks in `localStorage`. The textbook (`chapters.tsx`, `components/{Lesson,figures}.tsx`) is static and
+only loads the card list. The table (`components/Stube.tsx`) is the only place that creates a game. Leaving it ends
+a running replay; coming back reads the game from the server.
+
 ## API
 
 | Request | Result |
