@@ -1,0 +1,16 @@
+# Only what the Dockerfile copies.
+*
+!backend/pyproject.toml
+!backend/uv.lock
+!backend/app
+!build.py
+!docs/input/cego_defintitionen.xlsx
+!assets/pixel_cards
+!frontend/package.json
+!frontend/package-lock.json
+!frontend/index.html
+!frontend/vite.config.ts
+!frontend/tsconfig.json
+!frontend/src
+**/__pycache__
+**/.DS_Store
