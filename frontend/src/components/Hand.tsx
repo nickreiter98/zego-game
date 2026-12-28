@@ -24,7 +24,7 @@ export default function Hand({ cards, hand, view, idle, picked, onPick, onSend }
   }
 
   return (
-    <div className="hand" data-spot="seat-0" role="group" aria-label="Deine Karten" style={{ '--n': hand.length } as CSSProperties}>
+    <div className={hand.length > 11 ? 'hand full' : 'hand'} data-spot="seat-0" role="group" aria-label="Deine Karten">
       {hand.map((id, i) => {
         const usable = keeping || !!actionFor(id);
         return (

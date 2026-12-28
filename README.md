@@ -28,5 +28,5 @@ npm run dev        # http://localhost:5173
 
 ```sh
 (cd backend && .venv/bin/pytest)
-(cd frontend && npm run build)
+(cd frontend && npm test && npm run build)
 ```
