@@ -1,0 +1,20 @@
+body { margin: 0; min-height: 100vh; font: 15px system-ui, sans-serif; color: #f4efe2; background: radial-gradient(ellipse at 50% 45%, #1f7a4d, #0f4a2e 60%, #082a1b); }
+main { max-width: 900px; margin: auto; padding: 8px; text-align: center; }
+header { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+h1 { font: 600 22px Georgia, serif; margin: 4px; }
+button { font: 600 15px system-ui; padding: 8px 20px; border: 0; border-radius: 999px; background: #e8c46a; color: #2a1d02; cursor: pointer; }
+button:disabled { opacity: .4; }
+.opponents { display: flex; justify-content: space-around; }
+.opponents div { padding: 6px 12px; border-radius: 10px; background: #0003; }
+.opponents .active { outline: 2px solid #e8c46a; }
+.trick { display: flex; justify-content: center; gap: 12px; height: 165px; margin: 12px 0; }
+.trick figure { margin: 0; }
+.trick img { width: 74px; border-radius: 6px; background: #fff; }
+.log { list-style: none; padding: 0; height: 3.2em; overflow: auto; font-size: 13px; opacity: .8; }
+.result { font-size: 20px; color: #e8c46a; }
+.actions { display: flex; justify-content: center; gap: 8px; min-height: 36px; }
+.hand { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; padding-top: 16px; }
+.hand button { padding: 0; border-radius: 6px; background: #fff; line-height: 0; }
+.hand img { width: 70px; border-radius: 6px; }
+.hand .picked { translate: 0 -14px; outline: 3px solid #e8c46a; }
+.hand .blocked { filter: brightness(.55); cursor: default; }
