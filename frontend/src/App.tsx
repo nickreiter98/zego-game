@@ -1,75 +1,87 @@
-// Die Schwarzwälder Stube. The server decides everything; this only shows views and sends actions.
-import { useState } from 'react';
-import Hand from './components/Hand';
-import OpenCards from './components/OpenCards';
-import Plaque from './components/Plaque';
-import Sheet from './components/Sheet';
-import Table from './components/Table';
-import Wall from './components/Wall';
-import { useExchange } from './exchange';
-import { actionLabel, currentBid } from './text';
-import { useGame } from './useGame';
+// Start page, play and training. The address (#spielen, #training/4) says where we are.
+import { useEffect, useState } from 'react';
+import { CHAPTERS } from './chapters';
+import Lesson from './components/Lesson';
+import Quiz from './components/Quiz';
+import Stube from './components/Stube';
+import { QUIZZES } from './quizzes';
 
-const HINTS: Record<string, string> = { bid: 'Deine Ansage:', discard: 'Drücke eine Karte.', play: 'Du bist am Zug.' };
+const TABLES: Record<number, string> = { 2: 'stich', 5: 'leger', 11: 'runde' };
+const FIRST_ROUND = 11;  // its exercise is followed by the free round  // chapters with an exercise at the table
+
+const DONE = 'cego.training.read';  // the ticks, kept across visits
+const CHAPTER = 'cego.training.chapter';  // the chapter read last
 
 export default function App() {
-  const { cards, game, shown, bubbles, activity, error, deals, start, resume, send, nextRound } = useGame();
-  const exchange = useExchange(game);
-  const [closed, setClosed] = useState('');  // the round whose plaque was put away
-  const [sheet, setSheet] = useState(false);
+  const [hash, setHash] = useState(location.hash);
+  const [done, setDone] = useState<number[]>(() => JSON.parse(localStorage.getItem(DONE) ?? '[]'));
+  useEffect(() => {
+    const read = () => setHash(location.hash);
+    addEventListener('hashchange', read);
+    return () => removeEventListener('hashchange', read);
+  }, []);
 
-  if (!game || !shown) {
-    return (
-      <div className="loading">
-        <p>{error || 'Die Stube wird eingeheizt …'}</p>
-        {error && <button className="wood" onClick={resume}>Nochmal versuchen</button>}
-      </div>
-    );
+  const [mode, number, page] = hash.slice(1).split('/');
+  const last = Number(sessionStorage.getItem(CHAPTER) ?? 0);
+  const chapter = number && CHAPTERS[Number(number)] ? Number(number) : last;
+  if (mode === 'training') sessionStorage.setItem(CHAPTER, String(chapter));
+
+  function tick() {
+    if (done.includes(chapter)) return;
+    const next = [...done, chapter];
+    localStorage.setItem(DONE, JSON.stringify(next));
+    setDone(next);
   }
 
-  const view = game.view;
-  const idle = activity === 'idle';
-  const result = idle ? view.result : null;
-  const round = `${game.id}:${view.round}`;
-  const plaque = !!result && closed !== round;
-  const modal = plaque || sheet;
-  const hint = activity === 'dealing' ? 'Es wird gegeben …' : !idle ? ''
-    : error || (view.phase === 'keep' ? exchange.hint : HINTS[view.phase]) || '';
+  /** Reading on ticks a chapter; one with an exercise is ticked by passing it. */
+  const read = () => { if (!CHAPTERS[chapter].exercise) tick(); };
 
-  function confirm() {
-    const action = exchange.confirm();
-    if (action) send(action);
+  const nav = (
+    <nav className="modes" aria-label="Bereich">
+      <a href="#training" aria-current={mode === 'training' ? 'page' : undefined}>Training</a>
+      <a href="#spielen" aria-current={mode === 'spielen' ? 'page' : undefined}>Spielen</a>
+    </nav>
+  );
+
+  if (mode === 'spielen') return <Stube key="play" nav={nav} />;
+  if (mode === 'training') {
+    // Exercises live at #training/N/uebung: a quiz in the book, or the table.
+    const table = TABLES[chapter];
+    if (page === 'frei' && chapter === FIRST_ROUND) {
+      return <Stube key="frei" nav={nav} free={{ back: `#training/${chapter}` }} />;
+    }
+    if (page === 'uebung' && table) {
+      const contents = (
+        <nav className="chapters" aria-label="Kapitel">
+          <h2>Kapitel</h2>
+          <ol>
+            {CHAPTERS.map((c, i) => (
+              <li key={c.title}>
+                <a href={`#training/${i}`} title={c.title} className={done.includes(i) ? 'done' : ''}
+                  aria-current={i === chapter ? 'step' : undefined}>{i + 1}</a>
+              </li>
+            ))}
+          </ol>
+          <a className="to-text" href={`#training/${chapter}`}>← Zum Kapitel</a>
+        </nav>
+      );
+      const first = chapter === FIRST_ROUND;
+      return <Stube key={table} nav={nav} exercise={{ name: table, contents, onDone: tick,
+        next: first ? 'Zur freien Runde' : undefined,
+        onNext: () => { location.hash = first ? `#training/${chapter}/frei` : `#training/${chapter + 1}`; } }} />;
+    }
+    const quiz = QUIZZES[chapter];
+    const exercise = page === 'uebung' && quiz
+      ? <Quiz key={chapter} chapter={chapter} quiz={quiz} onPassed={tick} /> : undefined;
+    return <Lesson chapter={chapter} done={done} nav={nav} onRead={read} exercise={exercise} practise={!!quiz || !!table}
+      free={chapter === FIRST_ROUND && done.includes(chapter)} />;
   }
-
   return (
-    <div className="stube">
-      <Wall deals={deals} view={view} tricks={shown.tricks} disabled={!idle} inert={modal}
-        onNew={start} onSheet={() => setSheet(true)} />
-      <Table cards={cards} shown={shown} bubbles={bubbles} bid={currentBid(view)} inert={modal} over={!!view.result && idle} />
-
-      <footer className={idle && shown.toMove === 0 && !view.result ? 'turn' : ''} inert={modal}>
-        <OpenCards cards={cards} shown={shown} />
-        <div className="prompt" aria-live="polite">
-          <span data-testid="prompt-text" className={idle && error ? 'error' : ''}>{hint}</span>
-          {idle && view.phase === 'bid' && view.legal_actions.map((a) => (
-            <button key={a.type + (a.ulti ?? '')} className="red" onClick={() => send(a)}>{actionLabel(a, view)}</button>
-          ))}
-          {idle && view.phase === 'keep' && <>
-            {exchange.back && <button className="wood" onClick={exchange.back}>Zurück</button>}
-            <button className="red" disabled={!exchange.complete} onClick={confirm}>{exchange.button}</button>
-          </>}
-          {result && !plaque && (view.game_over
-            ? <button className="red" autoFocus onClick={start}>Neues Spiel beginnen</button>
-            : <button className="red" autoFocus onClick={nextRound}>Nächste Runde</button>)}
-        </div>
-        <Hand cards={cards} hand={shown.hand} laid={shown.declarer === 0 ? shown.laid : []} view={view} idle={idle}
-          exchange={exchange} onSend={send} />
-      </footer>
-
-      {plaque && (
-        <Plaque view={view} error={error} onNext={nextRound} onNew={start} onClose={() => setClosed(round)} />
-      )}
-      {sheet && <Sheet view={view} onClose={() => setSheet(false)} />}
+    <div className="loading start">
+      <h1>Cego</h1>
+      <p>Schwarzwälder Stube</p>
+      <a className="choice" href="#training"><b>Training</b><span>Resi bringt dir das Spiel bei.</span></a>
+      <a className="choice" href="#spielen"><b>Spielen</b><span>12 Runden gegen Resi, Bärbel und Xaver.</span></a>
     </div>
   );
 }

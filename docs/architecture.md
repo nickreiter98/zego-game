@@ -23,6 +23,23 @@ Each layer only uses the ones below it.
 3. **A seat is a human or a bot.** Both get the same view and legal actions, so bots cannot cheat and friends can take their seats.
 4. **`apply(state, action) -> (state, events)`** returns a new state. The frontend replays the events; WebSockets can later push the same ones.
 
+## Frontend
+
+`App.tsx` reads the address (`location.hash`): start page, textbook (`#training/N`) or table (`#spielen`), and
+keeps the ticks in `localStorage`. The textbook (`chapters.tsx`, `components/{Lesson,figures}.tsx`) is static and
+only loads the card list. Quizzes (`quizzes.ts`, `components/Quiz.tsx`, at `#training/N/uebung`) run in the browser;
+the question reached is kept in `sessionStorage`. The table (`components/Stube.tsx`) is the only place that creates a game. Leaving it ends
+a running replay; coming back reads the game from the server.
+
+Table exercises (`Stube.tsx` with a source from `useGame.ts`) are the same table fed by `/api/training`. The backend
+package `training/` holds them as data (`exercises.py`) and runs them with the rules engine (`service.py`); the answer
+is that of a game plus `lesson`. `lesson.expected` is the move to highlight (guided round only, else `null`).
+
+The guided first round (`runde`, `#training/11/uebung`) starts after the Leger exchange. The other hands and all 44
+cards in order of play are stored data; after your card the others play theirs from that list, so Resi's moments
+always come. It ends with the usual `result`. The free round (`#training/11/frei`) is a normal game whose id is kept
+under its own key; only there the table offers the hint. Its suggestion is what `smart_bot` would do from your view.
+
 ## API
 
 | Request | Result |
@@ -32,11 +49,16 @@ Each layer only uses the ones below it.
 | `GET /api/games/{id}` | your current view |
 | `POST /api/games/{id}/actions` | your action, then the bots move until it is your turn |
 | `POST /api/games/{id}/rounds` | `{version}`: deals the next round |
+| `GET /api/games/{id}/hint` | `{action}` a computer player would take for you; changes nothing |
+| `POST /api/training` | `{exercise}` (`stich`, `leger`, `runde`): a new exercise |
+| `GET /api/training/{id}` | its current state |
+| `POST /api/training/{id}/actions` | a move; only the expected one goes on, any other gets Resi's explanation (422) |
 
 Game responses are `{id, version, events, view}`.
 An action is `{version, type, card?, cards?, shown?, ulti?}` with a `type` taken from `view.legal_actions`:
 `fort, solo, soloUlti{ulti}, gegensolo, bettel, piccolo, bettelmord, piccolomord, gut, hoeher, selbst, spielen, raeuber, behalten{cards, shown}, druecken{card}, karte{card}`.
-Errors: 404 unknown game, 409 outdated `version`, 422 illegal action (also: round still running, game over).
+Errors: 404 unknown game or exercise, 409 outdated `version`, 422 illegal action (also: round still running, game over,
+exercise done, hint without your turn).
 
 Phases: `bid → keep → discard → play → done`. Solo, special games and Räuber go from `bid` straight to `play`.
 Bidding has the stages `solo → gegensolo` or `solo → sonder → steigern → ansage`.

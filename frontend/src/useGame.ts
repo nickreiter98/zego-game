@@ -1,14 +1,20 @@
 // Talks to the server and replays its events one by one.
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { Action, ApiError, Card, Game, GameEvent, request } from './api';
+import { Action, ApiError, Card, Game, GameEvent, germanName, request } from './api';
 import { fly, reducedMotion, wait } from './fx/flight';
 import { cuckoo, fanfare, knock, snap } from './fx/sound';
 import { beforeDeal, fromView, Shown, step, without } from './shown';
 import { spoken } from './text';
 
 export type Activity = 'dealing' | 'moving' | 'idle';
-const GAME = 'cego.game';  // the running game survives a reload of the tab
+/** Where the table comes from. The id stored under `key` survives a reload of the tab. */
+export type Source = { key: string; url: string; body: object; deals: boolean };
+export const PLAY: Source = { key: 'cego.game', url: '/api/games', body: {}, deals: true };
+export const exerciseSource = (exercise: string): Source =>
+  ({ key: `cego.training.${exercise}`, url: '/api/training', body: { exercise }, deals: false });
+/** The free round of the training: a normal game with its own id. */
+export const FREE: Source = { ...PLAY, key: 'cego.training.frei' };
 type Bubbles = Record<number, string>;
 
 /** The announcements so far, for the seats that keep their bubble during the bidding. */
@@ -17,7 +23,7 @@ const saidIn = (view: Game['view']): Bubbles => Object.fromEntries(
 );
 const spot = (name: string) => document.querySelector(`[data-spot="${name}"]`);
 
-export function useGame() {
+export function useGame(source: Source) {
   const [cards, setCards] = useState<Record<number, Card>>({});
   const [game, setGame] = useState<Game | null>(null);
   const [shown, setShown] = useState<Shown | null>(null);
@@ -25,12 +31,14 @@ export function useGame() {
   const [activity, setActivity] = useState<Activity>('moving');
   const [error, setError] = useState('');
   const [deals, setDeals] = useState(0);
+  const [tip, setTip] = useState<{ at: string; action: Action } | null>(null);  // Resi's suggestion for one view
 
   // Refs: a replay and a second click both need the current value, not that of the last render.
   const running = useRef(false);
   const faces = useRef<Record<number, Card>>({});
   const table = useRef<Shown | null>(null);
   const played = useRef(new Set<string>());
+  const left = useRef(false);  // the table is gone: a replay still running must not touch the next one
 
   function put(next: Shown) {
     table.current = next;
@@ -46,6 +54,7 @@ export function useGame() {
 
   async function replay(events: GameEvent[]) {
     for (const event of events) {
+      if (left.current) return;
       const { seat, type } = event;
       const now = table.current!;
       if (type === 'karte') {
@@ -55,15 +64,18 @@ export function useGame() {
         const after = step(now, event);
         put({ ...after, table: now.table });
         await flight;
+        if (left.current) return;
         snap();
         put(after);
         await wait(160);
       } else if (type === 'trick') {
         await wait(900);
+        if (left.current) return;
         const flights = now.table.map((play) =>
           fly(faces.current[play.card].img, spot(`trick-${play.seat}`), spot(`seat-${seat}`), { duration: 450 }));
         put({ ...now, table: [] });
         await Promise.all(flights);
+        if (left.current) return;
         put(step(now, event));
       } else {
         put(step(now, event));
@@ -81,6 +93,7 @@ export function useGame() {
 
   /** Snaps the table to the server's view and celebrates a finished round once. */
   function settle(next: Game) {
+    if (left.current) return;
     put(fromView(next.view));
     setGame(next);
     setBubbles(saidIn(next.view));
@@ -121,6 +134,7 @@ export function useGame() {
       }
       await Promise.all(flights);
     }
+    if (left.current) return;
     put({ ...table.current!, hand: next.view.hand, sizes: [11, 11, 11, 11] });
     await wait(500);
     setActivity('moving');
@@ -131,14 +145,15 @@ export function useGame() {
   async function loadCards() {
     if (Object.keys(faces.current).length) return;
     const list = await request<Card[]>('/api/cards');
-    faces.current = Object.fromEntries(list.map((c) => [c.id, c]));
+    faces.current = Object.fromEntries(list.map((c) => [c.id, { ...c, name: germanName(c.name) }]));
     setCards(faces.current);
   }
 
   async function create() {
-    const next = await request<Game>('/api/games', {});
-    sessionStorage.setItem(GAME, next.id);
-    await deal(next);
+    const next = await request<Game>(source.url, source.body);
+    sessionStorage.setItem(source.key, next.id);
+    if (source.deals) await deal(next);
+    else settle(next);
   }
 
   const start = () => exclusive(async () => {
@@ -146,13 +161,13 @@ export function useGame() {
     await create();
   });
 
-  /** After a reload: carry on with the stored game; an unknown one starts anew. */
+  /** On coming back or after a reload: carry on with the stored one; an unknown one starts anew. */
   const resume = () => exclusive(async () => {
     await loadCards();
-    const id = sessionStorage.getItem(GAME);
+    const id = sessionStorage.getItem(source.key);
     if (!id) return create();
     try {
-      const next = await request<Game>(`/api/games/${id}`);
+      const next = await request<Game>(`${source.url}/${id}`);
       if (next.view.result) played.current.add(`${next.id}:${next.view.round}`);
       settle(next);
     } catch (problem) {
@@ -161,9 +176,9 @@ export function useGame() {
     }
   });
 
-  /** A POST on the current game; an outdated one is reloaded before the error is shown. */
+  /** A POST on the current game or exercise; an outdated one is reloaded before the error is shown. */
   async function post(path: string, body: object) {
-    const url = `/api/games/${game!.id}`;
+    const url = `${source.url}/${game!.id}`;
     try {
       return await request<Game>(`${url}/${path}`, { version: game!.version, ...body });
     } catch (problem) {
@@ -186,12 +201,23 @@ export function useGame() {
 
   const nextRound = () => exclusive(async () => deal(await post('rounds', {})));
 
+  const at = game ? `${game.id}:${game.version}` : '';
+  const ask = () => exclusive(async () => {
+    const { action } = await request<{ action: Action }>(`${source.url}/${game!.id}/hint`);
+    setTip({ at, action });
+  });
+
   const started = useRef(false);
+  useEffect(() => {
+    left.current = false;
+    return () => { left.current = true; };
+  }, []);
   useEffect(() => {
     if (started.current) return;
     started.current = true;
     void resume();
   }, []);
 
-  return { cards, game, shown, bubbles, activity, error, deals, start, resume, send, nextRound };
+  return { cards, game, shown, bubbles, activity, error, deals, start, resume, send, nextRound,
+    ask, tip: tip?.at === at ? tip.action : null };
 }

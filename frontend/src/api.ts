@@ -30,7 +30,9 @@ export type View = {
   legal_actions: Action[]; result: Result | null;
   round: number; totals: number[]; history: Round[]; game_over: boolean;
 };
-export type Game = { id: string; version: number; view: View; events: GameEvent[] };
+/** Resi's part of an exercise. */
+export type Lesson = { say: string; step: number; steps: number; done: boolean; expected: Action | null };
+export type Game = { id: string; version: number; view: View; events: GameEvent[]; lesson?: Lesson };
 export type Card = { id: number; name: string; img: string };
 
 export const NAMES = ['Du', 'Resi', 'Bärbel', 'Xaver'];  // counter-clockwise: you, right, top, left
@@ -51,3 +53,8 @@ export async function request<T>(url: string, body?: unknown): Promise<T> {
   }
   return data;
 }
+
+/** The card ids from the server's card list, in German: "Truck07" is Trumpf 7, "Pig-Hanor" the Pik König. */
+export const germanName = (id: string) => id
+  .replace(/^Truck0?/, 'Trumpf ').replace('Gstiess', 'Gstieß').replace('Geiss', 'Geiß')
+  .replace('Pig', 'Pik').replace('Hanor', 'König').replace('Bue', 'Bube').replace(/-0?/, ' ');

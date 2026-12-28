@@ -72,6 +72,15 @@ def act(game_id, version, action):
         return _commit(game_id, *matches.apply(match, action))
 
 
+def hint(game_id):
+    """What a computer player would do in your place. Changes nothing; raises NotFound or ValueError."""
+    with _lock:
+        match = _find(game_id)["match"]
+        if match["state"]["phase"] == "done" or match["state"]["to_move"] != HUMAN:
+            raise ValueError("Du bist nicht am Zug")
+        return {"action": smart_bot.choose(matches.view_for(match, HUMAN), random.Random(0))}
+
+
 def next_round(game_id, version):
     """Raises NotFound, Stale or ValueError (round running or game over)."""
     with _lock:

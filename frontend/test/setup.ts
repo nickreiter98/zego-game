@@ -22,6 +22,7 @@ beforeEach(() => {
   });
   localStorage.clear();
   sessionStorage.clear();
+  location.hash = '#spielen';  // without an address the app opens on the start page
 });
 
 afterEach(() => {

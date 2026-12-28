@@ -77,7 +77,7 @@ with sync_playwright() as playwright:
             game = {"id": "g1", "version": 0, "events": [], "view": scene}
             page.route("**/api/**", lambda route, request, game=game: route.fulfill(
                 json=CARDS if request.url.endswith("/api/cards") else game))
-            page.goto(URL)
+            page.goto(f"{URL}/#spielen")
             page.wait_for_selector(".slate")
             page.wait_for_timeout(1200)
             failures += [f"{width}x{height} {name}: {text}" for text in dict.fromkeys(page.evaluate(CHECK))]
@@ -86,6 +86,25 @@ with sync_playwright() as playwright:
                 page.get_by_role("button", name="Tafel").click()
                 failures += [f"{width}x{height} sheet: {text}" for text in page.evaluate(CHECK)]
             page.close()
+    # Start page, textbook and Spielformen at phone width: no sideways scrolling, the switch reachable.
+    page = browser.new_page(viewport={"width": 390, "height": 740}, reduced_motion="reduce")
+    game = {"id": "g1", "version": 0, "events": [], "view": next(iter(SCENES.values()))}
+    page.route("**/api/**", lambda route, request: route.fulfill(
+        json=CARDS if request.url.endswith("/api/cards") else game))
+    for address in ["", "#spielen", *[f"#training/{n}" for n in range(12)], "#training/1/uebung", "#training/3/uebung"]:
+        page.goto(f"{URL}/{address}")
+        page.wait_for_timeout(600)
+        if address == "#spielen":
+            page.get_by_role("button", name="Spielformen").click()
+        wide = page.evaluate("document.documentElement.scrollWidth - innerWidth")
+        if wide > 1:
+            failures.append(f"390 {address}: scrolls sideways by {wide}px")
+        if address.startswith("#training"):
+            for name in ["Spielen", "Kapitel"]:
+                box = page.get_by_role("navigation", name="Bereich" if name == "Spielen" else name).bounding_box()
+                if not box or box["x"] < -1 or box["x"] + box["width"] > 391:
+                    failures.append(f"390 {address}: {name} out of reach")
+    page.close()
     browser.close()
 
 print("\n".join(failures) or "layout ok")

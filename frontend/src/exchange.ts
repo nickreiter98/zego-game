@@ -37,7 +37,7 @@ export function useExchange(game: Game | null) {
 
   const cards = `${need} ${need === 1 ? 'Karte' : 'Karten'}`;
   return {
-    picked, laid: laid ?? [], toggle, confirm,
+    picked, laid: laid ?? [], laying, toggle, confirm,
     usable: (card: number) => choices.some((choice) => choice.includes(card)),
     complete: picked.length === need,
     hint: `Wähle ${cards}, die du ${laying ? 'offen legst' : 'behältst'}.`,
