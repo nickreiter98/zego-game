@@ -92,4 +92,4 @@ def _settle_contract(state, contract, events):
     state.update(contract=contract, to_move=declarer, phase="keep" if contract["kind"] == "leger" else "play")
     if contract["kind"] == "raeuber":
         state["to_move"] = state["vorhand"]
-    events.append({"type": "contract", "seat": declarer, "name": contract["name"]})
+    events.append({"type": "contract", "seat": declarer, "name": contract["name"], "contract": dict(contract)})

@@ -1,23 +1,24 @@
 // The back wall of the Stube: sign and cuckoo clock, window, slate.
 import { useState } from 'react';
-import { NAMES } from '../api';
+import { NAMES, View } from '../api';
 import { isMuted, setMuted } from '../fx/sound';
-import type { Score } from '../useGame';
+import { signed } from '../text';
 import Clock from './Clock';
 import Landscape from './Landscape';
 
 type Props = {
-  round: number; tricks: number[]; record: Score; disabled: boolean; inert: boolean; onNew: () => void;
+  deals: number; view: View; tricks: number[]; disabled: boolean; inert: boolean;
+  onNew: () => void; onSheet: () => void;
 };
 
-export default function Wall({ round, tricks, record, disabled, inert, onNew }: Props) {
+export default function Wall({ deals, view, tricks, disabled, inert, onNew, onSheet }: Props) {
   const [muted, setState] = useState(isMuted);
   return (
     <header className="wall" inert={inert}>
       <div className="clock-side">
         <div className="sign"><h1>Cego</h1><p>Schwarzwälder Stube</p></div>
         {/* the key restarts the cuckoo on every new deal */}
-        <Clock key={round} />
+        <Clock key={deals} />
       </div>
       <div className="window">
         <Landscape />
@@ -25,18 +26,20 @@ export default function Wall({ round, tricks, record, disabled, inert, onNew }: 
       </div>
       <div className="slate-side">
         <div className="slate">
-          <h2>Schiefertafel</h2>
+          <h2>Runde {view.round}/12</h2>
           <dl>
             {NAMES.map((name, seat) => (
               <div key={name}>
-                <dt>{name}</dt>
+                <dt>{name}{view.dealer === seat && <abbr title="Geber"> ◆</abbr>}</dt>
                 <dd data-testid={`tally-${name}`} aria-label={`${tricks[seat]} Stiche`}>{'|'.repeat(tricks[seat]) || '–'}</dd>
+                <dd className="total" data-testid={`total-${name}`}>{signed(view.totals[seat])}</dd>
               </div>
             ))}
           </dl>
-          <p>Du: {record.won} gewonnen · {record.lost} verloren</p>
+          <p>◆ Geber</p>
         </div>
         <div className="buttons">
+          <button className="wood" onClick={onSheet}>Tafel</button>
           <button className="wood" onClick={onNew} disabled={disabled}>Neues Spiel</button>
           <button className="wood" onClick={() => { setMuted(!muted); setState(!muted); }}>
             {muted ? 'Ton aus' : 'Ton an'}

@@ -1,12 +1,35 @@
 // Types and requests. The server is authoritative; nothing here knows any rules.
 export type Play = { seat: number; card: number };
-export type Action = { type: string; card?: number; cards?: number[] };
-export type View = {
-  phase: string; to_move: number; hand: number[]; hand_sizes: number[]; leger_size: number;
-  declarer: number | null; contract: string | null; trick: Play[]; tricks_won: number[];
-  legal_actions: Action[]; result: { points: number; won: boolean } | null;
+export type Action = { type: string; card?: number; cards?: number[]; shown?: number[]; ulti?: number };
+export type Contract = {
+  id: string; kind: string; name: string; factor: number | null; value: number | null;
+  declarer: number; ulti: number | null; gegensolo: boolean;
 };
-export type GameEvent = { type: string; seat: number; card?: number; name?: string };
+export type GameEvent = {
+  type: string; seat: number; card?: number; cards?: number[]; shown?: number[];
+  name?: string; factor?: number; ulti?: number; contract?: Contract;
+};
+export type Bidding = {
+  stage: string; holder: number | null; name: string | null; factor: number | null;
+  next: { name: string; factor: number } | null; said: Record<string, GameEvent>;
+};
+/** Which fields are set depends on the kind of contract. */
+export type Result = {
+  kind: string; payments: number[]; won?: boolean; declarer_points?: number; tricks_taken?: number;
+  fach?: number; factor?: number; game?: number; ulti_won?: boolean | null; ulti?: number;
+  losers?: number[]; jungfrau?: boolean; points_by_seat?: number[];
+};
+export type OpenHand = { seat: number; cards: number[] };
+export type Trick = { cards: Play[]; winner: number };
+export type Round = { round: number; contract: string; declarer: number; payments: number[] };
+export type View = {
+  phase: string; to_move: number; dealer: number; vorhand: number;
+  hand: number[]; hand_sizes: number[]; leger_size: number;
+  bidding: Bidding | null; declarer: number | null; contract: Contract | null;
+  shown: number[]; open_hand: OpenHand | null; trick: Play[]; last_trick: Trick | null; tricks_won: number[];
+  legal_actions: Action[]; result: Result | null;
+  round: number; totals: number[]; history: Round[]; game_over: boolean;
+};
 export type Game = { id: string; version: number; view: View; events: GameEvent[] };
 export type Card = { id: number; name: string; img: string };
 

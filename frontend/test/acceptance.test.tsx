@@ -277,6 +277,7 @@ describe('13. mute', () => {
     });
     const open = async () => {
       vi.resetModules(); // a reload reads the stored setting again
+      sessionStorage.clear(); // and starts a new game here
       const Fresh = (await import('../src/App')).default;
       fakeServer({ create: [game(view())], act: [game(keepView, cegoEvents, 1)] });
       return render(<Fresh />);
