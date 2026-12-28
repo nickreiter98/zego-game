@@ -1,4 +1,4 @@
-// Acceptance examples of specs/training/spec.md, slice 1. Numbers are those of the spec.
+// Acceptance examples of specs/training/spec.md, slices 1 and 2. Numbers are those of the spec.
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -128,8 +128,8 @@ describe('training, slice 1', () => {
     await reads('Zählen');
     await go('#training');
     await reads('Zählen');
-    await go('#training/3/uebung');  // no exercises yet: the chapter itself
-    await reads('Zählen');
+    await go('#training/4/uebung');  // a chapter without an exercise: the chapter itself
+    await reads('Ansagen: wer spricht wann');
     expect(screen.queryByRole('link', { name: 'Jetzt selbst probieren' })).toBeNull();
   });
 
@@ -204,4 +204,91 @@ describe('training, slice 1', () => {
 
   // Layout only: jsdom has no layout. tools/check_layout.py measures it in a real browser.
   it.skip('17: at 390 px no view scrolls sideways, the switch and the contents are reachable', () => {});
+});
+
+const say = () => screen.getByRole('region', { name: 'Resi erklärt' }).textContent;
+const wrongTone = () => screen.getByRole('region', { name: 'Resi erklärt' }).classList.contains('wrong');
+const answer = (name: string) => userEvent.click(screen.getByRole('button', { name }));
+const asks = (n: number, of: number) => waitFor(() => expect(screen.getByText(`Frage ${n} von ${of}`)).toBeTruthy());
+const onward = () => answer('Nächste Frage');
+const ticked = (title: string) => contents().getByRole('link', { name: new RegExp(title) }).textContent!.startsWith('✓');
+
+/** Wrong first: explanation, same question. Then right: explanation, on to the next. */
+async function solve(questions: { wrong: string; right: string; why: string }[], title: string) {
+  for (const [i, { wrong, right, why }] of questions.entries()) {
+    await asks(i + 1, questions.length);
+    expect(ticked(title)).toBe(false);
+    await answer(wrong);
+    expect(say()).toContain(why);
+    expect(wrongTone()).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Nächste Frage' })).toBeNull();
+    await asks(i + 1, questions.length);
+    await answer(right);
+    expect(say()).toContain(why);
+    expect(wrongTone()).toBe(false);
+    if (i < questions.length - 1) await onward();
+  }
+  expect(ticked(title)).toBe(true);
+}
+
+describe('training, slice 2', () => {
+  it('8: card height: a right card leads on, a wrong one is explained and asked again; tick after question 5', async () => {
+    fakeServer({ cards });
+    location.hash = '#training/1';
+    const app = render(<App />);
+    await userEvent.click(link('Jetzt selbst probieren'));
+    expect(location.hash).toBe('#training/1/uebung');
+    await solve([
+      { wrong: 'Herz 4', right: 'Herz 1', why: 'Bei den roten Farben zählt’s rückwärts.' },
+      { wrong: 'Kreuz 7', right: 'Kreuz 10', why: 'Schwarz läuft, wie du’s gewohnt bist.' },
+      { wrong: 'Karo 1', right: 'Karo Bube', why: 'Jedes Bild steht über jeder Leeren.' },
+      { wrong: 'Herz König', right: 'Trumpf 2', why: 'Auch der kleinste Trumpf sticht jeden König.' },
+      { wrong: 'Mund', right: 'Gstieß', why: 'Über dem Gstieß ist nur der Himmel.' },
+    ], 'Die Karten und ihre Werte');
+    app.unmount();
+    render(<App />);
+    expect(ticked('Die Karten und ihre Werte')).toBe(true);
+  });
+
+  it('8: the question survives switching and a reload, and the quiz can be repeated', async () => {
+    fakeServer({ cards, create: [game(view())] });
+    location.hash = '#training/1/uebung';
+    const app = render(<App />);
+    await answer('Herz 1');
+    await onward();
+    await asks(2, 5);
+    await userEvent.click(modes().getByRole('link', { name: 'Spielen' }));
+    await atTable();
+    await go('#training/1/uebung');
+    await asks(2, 5);
+    app.unmount();
+    render(<App />);
+    await asks(2, 5);
+    for (const right of ['Kreuz 10', 'Karo Bube', 'Trumpf 2']) { await answer(right); await onward(); }
+    await answer('Gstieß');
+    await answer('Fertig');
+    await answer('Nochmal von vorn');
+    await asks(1, 5);
+    expect(ticked('Die Karten und ihre Werte')).toBe(true);
+  });
+
+  it('9: counting: three tricks of 9, 6 and 5 points with three proposals each', async () => {
+    fakeServer({ cards });
+    location.hash = '#training/3';
+    render(<App />);
+    await userEvent.click(link('Jetzt selbst probieren'));
+    await asks(1, 3);
+    const trick = () => within(screen.getByRole('group', { name: 'Der Stich' })).getAllByRole('img')
+      .map((img) => img.getAttribute('alt'));
+    const proposals = () => within(screen.getByRole('group', { name: 'Wie viele Punkte?' })).getAllByRole('button');
+    await waitFor(() => expect(trick()).toEqual(['Herz König', 'Herz 2', 'Herz Dame', 'Herz 4']));
+    expect(proposals()).toHaveLength(3);
+    await solve([
+      { wrong: '11 Punkte', right: '9 Punkte', why: 'Zusammen 9' },
+      { wrong: '8 Punkte', right: '6 Punkte', why: 'Zusammen 6' },
+      { wrong: '7 Punkte', right: '5 Punkte', why: 'Zusammen 5' },
+    ], 'Zählen');
+    await answer('Fertig');
+    expect(say()).toContain('20 Punkte hast du. Für 40 fehlt dir noch mal so viel.');
+  });
 });

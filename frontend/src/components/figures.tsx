@@ -4,7 +4,7 @@ import { Card, germanName, request } from '../api';
 
 let faces: Promise<Card[]> | null = null;
 
-function useFaces() {
+export function useFaces() {
   const [cards, setCards] = useState<Card[]>([]);
   useEffect(() => {
     faces ??= request<Card[]>('/api/cards');

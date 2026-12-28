@@ -450,3 +450,14 @@ figure th, figure td { padding: 4px 16px; border: 1px solid #fff4; }
 @media (max-width: 420px) {
   .sign .modes { flex-direction: column; align-items: center; gap: 2px; margin-top: 2px; }
 }
+
+/* Quizzes */
+.quiz { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.quiz .count { font-style: italic; }
+.quiz .resi { align-self: stretch; grid-column: auto; max-height: none; }
+.quiz .answers { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }
+.quiz .pick { padding: 6px; }
+.quiz .pick img { display: block; width: 96px; aspect-ratio: 1 / 1.875; border-radius: 6px; background: #fff; image-rendering: pixelated; }
+.quiz button[aria-pressed="true"] { opacity: 1; outline: 4px solid #2f7a4d; }
+.page .quiz .resi.wrong { background: #ffd9d0; }
+.quiz .resi.wrong ~ .answers button[aria-pressed="true"] { outline-color: #8f1812; }

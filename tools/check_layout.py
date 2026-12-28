@@ -91,7 +91,7 @@ with sync_playwright() as playwright:
     game = {"id": "g1", "version": 0, "events": [], "view": next(iter(SCENES.values()))}
     page.route("**/api/**", lambda route, request: route.fulfill(
         json=CARDS if request.url.endswith("/api/cards") else game))
-    for address in ["", "#spielen", *[f"#training/{n}" for n in range(12)]]:
+    for address in ["", "#spielen", *[f"#training/{n}" for n in range(12)], "#training/1/uebung", "#training/3/uebung"]:
         page.goto(f"{URL}/{address}")
         page.wait_for_timeout(600)
         if address == "#spielen":
