@@ -52,6 +52,11 @@ def read(game_id: str):
     return _call(service.read, game_id)
 
 
+@router.get("/games/{game_id}/hint")
+def hint(game_id: str):
+    return _call(service.hint, game_id)
+
+
 @router.post("/games/{game_id}/actions")
 def act(game_id: str, action: Action):
     return _call(service.act, game_id, action.version, action.model_dump(exclude={"version"}, exclude_none=True))

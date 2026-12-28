@@ -60,6 +60,54 @@ def _why_discard(move):
     return "Dann bist du auch blank, aber die Dame bringt mehr Punkte in Sicherheit."
 
 
+# The guided first round: the hand of the Leger exercise after the exchange, a fixed deal for the other
+# seats and every card of the round in order of play. Generated once with the engine and smart_bot.
+OTHERS = [
+    _cards("Herz-01", "Geiss", "Karo-Bue", "Truck02", "Herz-02", "Karo-01", "Pig-Hanor", "Truck15", "Pig-Ritter",
+           "Truck11", "Kreuz-Dame"),
+    _cards("Herz-04", "Truck04", "Karo-Hanor", "Truck12", "Kreuz-09", "Kreuz-Bue", "Truck05", "Truck19",
+           "Karo-Dame", "Mund", "Pig-10"),
+    _cards("Truck13", "Kreuz-Ritter", "Herz-Bue", "Truck07", "Truck18", "Pig-Dame", "Truck08", "Karo-Ritter",
+           "Pig-08", "Herz-Ritter", "Truck10"),
+]
+MOVES = _cards(
+    "Gstiess", "Truck02", "Truck04", "Truck07", "Truck20", "Truck11", "Mund", "Truck08",
+    "Karo-Hanor", "Karo-Ritter", "Karo-04", "Karo-Bue", "Herz-04", "Herz-Bue", "Truck06", "Herz-02",
+    "Truck17", "Truck15", "Truck19", "Truck10", "Kreuz-09", "Kreuz-Ritter", "Kreuz-Hanor", "Kreuz-Dame",
+    "Truck09", "Geiss", "Truck12", "Truck13", "Pig-08", "Pig-Bue", "Pig-Ritter", "Pig-10",
+    "Pig-Hanor", "Truck05", "Pig-Dame", "Truck14", "Kreuz-07", "Herz-01", "Kreuz-Bue", "Truck18",
+    "Herz-Ritter", "Truck16", "Karo-01", "Karo-Dame")
+
+# Resi's five moments, by your step (the fifth is the end).
+MOMENTS = {
+    1: "Du spielst aus. Zieh den anderen die Trümpfe. Fang oben an.",
+    4: "Kein Herz mehr, jetzt darfst du stechen.",
+    7: "Zähl mit: 32 Punkte hast du, 8 fehlen dir noch bis 40.",
+    9: "Ein König ist gefallen. Den holst du dir, das sind 4½.",
+}
+
+
+def _first_round():
+    """Your hand as the Leger exercise leaves it, at the start of the first trick."""
+    state = _state("keep", [HAND, *OTHERS], leger=LEGER)
+    for step in EXERCISES["leger"]["steps"]:
+        state, _ = game.apply(state, step["expected"][0])
+    return state
+
+
+def _guided_steps():
+    """One step for each of your cards in the stored round."""
+    state, steps = _first_round(), []
+    for card in MOVES:
+        if state["to_move"] == YOU:
+            steps.append({"say": MOMENTS.get(len(steps) + 1, "Nimm die markierte Karte."), "show": True,
+                          "expected": [{"type": "karte", "card": card}],
+                          "why": lambda move: "Jetzt noch nicht die. Nimm die markierte Karte."})
+        state, _ = game.apply(state, {"type": "karte", "card": card})
+    steps[0]["setup"] = _first_round
+    return steps
+
+
 EXERCISES = {
     "stich": {
         "steps": [
@@ -89,4 +137,9 @@ EXERCISES = {
         ],
         "done": "So macht man’s! Herz bist du los, und die Dame zählt schon für dich.",
     },
+}
+EXERCISES["runde"] = {
+    "steps": _guided_steps(),
+    "moves": MOVES,
+    "done": "Und du bist auch oft einer der drei. Dann schmier deinem Mitspieler Punkte in den Stich.",
 }

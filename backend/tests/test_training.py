@@ -1,8 +1,11 @@
-"""Acceptance examples of specs/training/spec.md, slice 3. Numbers are those of the spec."""
+"""Acceptance examples of specs/training/spec.md, slices 3 and 4. Numbers are those of the spec."""
+import copy
+
 import pytest
 from fastapi.testclient import TestClient
 
 from app.cego import CARDS
+from app.games import service as games
 from app.main import app
 
 client = TestClient(app)
@@ -125,3 +128,88 @@ def test_15_each_exercise_has_its_own_state():
     one, two = start("leger"), start("leger")
     ok(send(one, "behalten", cards=KEEP))
     assert read(two)["version"] == 0 and one["id"] != two["id"]
+
+
+MOMENTS = {1: "Fang oben an", 4: "Kein Herz mehr", 7: "Zähl mit", 9: "Den holst du dir"}
+
+
+def test_13_guided_round_every_turn_has_one_expected_card_and_resi_explains_five_moments():
+    state = start("runde")
+    assert state["view"]["phase"] == "play" and state["view"]["declarer"] == 0 and state["view"]["to_move"] == 0
+    assert sorted(state["view"]["hand"]) == sorted(ids(
+        "Truck20", "Truck14", "Gstiess", "Truck17", "Truck16", "Truck09", "Truck06", "Kreuz-Hanor", "Kreuz-07",
+        "Pig-Bue", "Karo-04"))
+    events = []
+    for step in range(1, 12):
+        lesson, view = state["lesson"], state["view"]
+        assert (lesson["step"], lesson["steps"], lesson["done"]) == (step, 11, False)
+        if step in MOMENTS:
+            assert MOMENTS[step] in lesson["say"]
+        card = lesson["expected"]["card"]
+        assert lesson["expected"] in view["legal_actions"]
+        other = next((c for c in view["hand"] if c != card), None)
+        if other:
+            refused(state, "markierte Karte", "karte", card=other)
+        led = view["trick"] and CARDS[view["trick"][0]["card"]]["suit"]
+        if step == 4:  # Herz is led, you have none and trump
+            assert led == "Herz" and CARDS[card]["suit"] == "trumpf"
+            assert not any(CARDS[c]["suit"] == "Herz" for c in view["hand"])
+        if step == 7:  # the numbers Resi counts are the real ones
+            mine = [p for e in _tricks(events) if e["seat"] == 0 for p in e["cards"]]
+            pile = ids("Truck03", "Herz-Hanor", "Herz-03", "Kreuz-10", "Kreuz-08", "Pig-09", "Pig-07", "Karo-02",
+                       "Karo-03", "Herz-Dame")
+            have = int(sum(CARDS[c]["points"] for c in mine + pile))
+            assert f"{have} Punkte" in lesson["say"] and f"{40 - have} fehlen" in lesson["say"]
+        if step == 9:  # a king lies in the trick and you take it
+            assert ID["Pig-Hanor"] in [p["card"] for p in view["trick"]]
+        state = ok(send(state, "karte", card=card))
+        events += state["events"]
+        if step == 9:
+            assert next(e for e in state["events"] if e["type"] == "trick")["seat"] == 0
+    lesson, view = state["lesson"], state["view"]
+    assert lesson["done"] and lesson["expected"] is None and "schmier" in lesson["say"]
+    assert view["phase"] == "lesson_done" and view["legal_actions"] == []
+    assert view["result"]["won"] and view["result"]["declarer_points"] >= 40
+    assert view["totals"] == view["result"]["payments"]
+    assert len(_tricks(events)) == 11
+
+
+def _tricks(events):
+    """The finished tricks with their cards and winner."""
+    tricks, cards = [], []
+    for event in events:
+        if event["type"] == "karte":
+            cards.append(event["card"])
+        elif event["type"] == "trick":
+            tricks.append({"seat": event["seat"], "cards": cards})
+            cards = []
+    return tricks
+
+
+def hint(game_id):
+    return client.get(f"/api/games/{game_id}/hint")
+
+
+def test_14_the_hint_is_a_legal_move_in_every_situation_and_changes_nothing():
+    state = ok(client.post("/api/games", json={}))
+    url, phases = f"/api/games/{state['id']}", set()
+    while state["view"]["phase"] != "done":
+        before = copy.deepcopy(games._games[state["id"]])
+        action = ok(hint(state["id"]))["action"]
+        assert action in state["view"]["legal_actions"]
+        assert ok(hint(state["id"]))["action"] == action
+        assert games._games[state["id"]] == before
+        phases.add(state["view"]["phase"])
+        state = ok(client.post(f"{url}/actions", json={"version": state["version"], **action}))
+    assert "play" in phases
+    error(hint(state["id"]), 422, "Du bist nicht am Zug")
+
+
+def test_15_a_hint_without_your_own_turn():
+    error(hint("nix"), 404, "Spiel nicht gefunden")
+    state = ok(client.post("/api/games", json={}))
+    match = games._games[state["id"]]["match"]
+    match["state"]["to_move"] = 1
+    before = copy.deepcopy(match)
+    error(hint(state["id"]), 422, "Du bist nicht am Zug")
+    assert match == before

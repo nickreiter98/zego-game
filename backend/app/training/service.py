@@ -35,9 +35,22 @@ def _response(exercise_id, events):
             "game_over": False, "legal_actions": [] if done else _actions(entry["state"])}
     if done:
         view["phase"] = "lesson_done"
+        if view["result"]:
+            view["totals"] = view["result"]["payments"]
     lesson = {"say": exercise["done"] if done else steps[entry["step"]]["say"],
-              "step": min(entry["step"] + 1, len(steps)), "steps": len(steps), "done": done, "expected": None}
+              "step": min(entry["step"] + 1, len(steps)), "steps": len(steps), "done": done,
+              "expected": None if done or not steps[entry["step"]].get("show") else steps[entry["step"]]["expected"][0]}
     return {"id": exercise_id, "version": entry["version"], "events": events, "view": view, "lesson": lesson}
+
+
+def _others(state, moves):
+    """The other seats play their stored cards until it is your turn again."""
+    events = []
+    while state["phase"] == "play" and state["to_move"] != YOU:
+        played = 4 * len(state["tricks"]) + len(state["trick"])
+        state, new = game.apply(state, {"type": "karte", "card": moves[played]})
+        events += new
+    return state, events
 
 
 def create(exercise):
@@ -72,6 +85,9 @@ def act(exercise_id, version, action):
         if action not in step["expected"]:
             raise ValueError(step["why"](action))
         state, events = game.apply(entry["state"], action)
+        if moves := EXERCISES[entry["exercise"]].get("moves"):
+            state, others = _others(state, moves)
+            events += others
         following = steps[entry["step"] + 1] if entry["step"] + 1 < len(steps) else {}
         entry.update(state=following["setup"]() if "setup" in following else state,
                      step=entry["step"] + 1, version=entry["version"] + 1)
