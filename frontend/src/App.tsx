@@ -1,146 +1,66 @@
-// The whole UI. The server decides everything; this only shows views and sends actions.
-import { useEffect, useRef, useState } from 'react';
+// Die Schwarzwälder Stube. The server decides everything; this only shows views and sends actions.
+import { useEffect, useState } from 'react';
+import { NAMES } from './api';
+import Hand from './components/Hand';
+import Plaque from './components/Plaque';
+import Table from './components/Table';
+import Wall from './components/Wall';
+import { useGame } from './useGame';
 
-type Play = { seat: number; card: number };
-type Action = { type: string; card?: number; cards?: number[] };
-type View = {
-  phase: string; to_move: number; hand: number[]; hand_sizes: number[]; leger_size: number;
-  declarer: number | null; contract: string | null; trick: Play[]; tricks_won: number[];
-  legal_actions: Action[]; result: { points: number; won: boolean } | null;
-};
-type Game = { id: string; version: number; view: View; events: { type: string; seat: number; card?: number; name?: string }[] };
-type Card = { id: number; name: string; img: string };
-
-const NAMES = ['Du', 'Rechts', 'Gegenüber', 'Links'];
 const LABELS: Record<string, string> = { fort: 'Fort', solo: 'Solo' };
-const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
-
-async function request<T>(url: string, body?: unknown): Promise<T> {
-  const response = await fetch(url, body === undefined ? undefined : {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
-  });
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.detail ?? response.statusText);
-  return data;
-}
+const HINTS: Record<string, string> = {
+  bid: 'Deine Ansage:', keep: 'Wähle 2 Karten, die du behältst.', discard: 'Drücke eine Karte.', play: 'Du bist am Zug.',
+};
 
 export default function App() {
-  const [cards, setCards] = useState<Record<number, Card>>({});
-  const [game, setGame] = useState<Game | null>(null);
-  const [table, setTable] = useState<Play[]>([]);
-  const [log, setLog] = useState<string[]>([]);
+  const { cards, game, shown, bubbles, activity, error, round, record, start, send } = useGame();
   const [picked, setPicked] = useState<number[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const started = useRef(false);
+  const [closed, setClosed] = useState('');  // id of the game whose plaque was put away
+  useEffect(() => setPicked([]), [game?.id, game?.version]);
 
-  // Replays the server's events one by one so bot moves are visible.
-  async function show(next: Game, previousTable: Play[]) {
-    setBusy(true);
-    setGame({ ...next, view: { ...next.view, legal_actions: [] } });
-    let current = previousTable;
-    for (const event of next.events) {
-      if (event.type === 'karte') {
-        current = [...(current.length === 4 ? [] : current), { seat: event.seat, card: event.card! }];
-        setTable(current);
-        await wait(450);
-      } else {
-        const text = event.type === 'trick' ? 'macht den Stich' : event.type === 'contract' ? `spielt ${event.name}`
-          : event.type === 'exchange' ? 'nimmt den Leger' : `sagt „${LABELS[event.type]}“`;
-        setLog((old) => [`${NAMES[event.seat]}: ${text}`, ...old].slice(0, 8));
-        await wait(event.type === 'trick' ? 900 : 300);
-      }
-    }
-    setTable(next.view.trick.length ? next.view.trick : current);
-    setGame(next);
-    setBusy(false);
+  if (!game || !shown) {
+    return (
+      <div className="loading">
+        <p>{error || 'Die Stube wird eingeheizt …'}</p>
+        {error && <button className="wood" onClick={start}>Nochmal versuchen</button>}
+      </div>
+    );
   }
 
-  async function start() {
-    setTable([]); setLog([]); setPicked([]); setError('');
-    await show(await request<Game>('/api/games', {}), []);
-  }
-
-  async function send(action: Action) {
-    if (busy) return;
-    setBusy(true); setError(''); setPicked([]);
-    try {
-      await show(await request<Game>(`/api/games/${game!.id}/actions`, { version: game!.version, ...action }), table);
-    } catch (problem) {
-      setError((problem as Error).message);
-      setBusy(false);
-    }
-  }
-
-  useEffect(() => {
-    if (started.current) return;
-    started.current = true;
-    request<Card[]>('/api/cards')
-      .then((list) => setCards(Object.fromEntries(list.map((c) => [c.id, c]))))
-      .then(start)
-      .catch((problem) => setError(problem.message));
-  }, []);
-
-  if (!game) return <p className="hint">{error || 'Lade…'}</p>;
   const view = game.view;
-  const playable = new Set(view.legal_actions.map((a) => a.card));
-  const exchanging = view.legal_actions[0]?.type === 'behalten';
-
-  function click(id: number) {
-    if (exchanging) {
-      setPicked((old) => old.includes(id) ? old.filter((c) => c !== id) : [...old, id].slice(-2));
-    } else if (playable.has(id)) {
-      send({ type: view.phase === 'discard' ? 'druecken' : 'karte', card: id });
-    }
-  }
-
-  const hint = busy ? '…' : exchanging ? 'Wähle 2 Karten, die du behältst.'
-    : view.phase === 'discard' ? 'Drücke eine Karte.' : view.phase === 'play' ? 'Du bist am Zug.'
-    : view.phase === 'bid' ? 'Deine Ansage:' : '';
+  const idle = activity === 'idle';
+  const result = idle ? view.result : null;
+  const plaque = !!result && closed !== game.id;
+  const hint = activity === 'dealing' ? 'Es wird gegeben …' : !idle ? '' : error || HINTS[view.phase] || '';
 
   return (
-    <main>
-      <header>
-        <h1>Cego</h1>
-        <span>{view.contract ? `${view.contract} · Spielmacher: ${NAMES[view.declarer!]}` : 'Ansagen'}</span>
-        <button onClick={start} disabled={busy}>Neues Spiel</button>
-      </header>
-      <section className="opponents">
-        {[1, 2, 3].map((seat) => (
-          <div key={seat} className={view.to_move === seat ? 'active' : ''}>
-            <b>{NAMES[seat]}</b><br />{view.hand_sizes[seat]} Karten · {view.tricks_won[seat]} Stiche
-          </div>
-        ))}
-      </section>
-      <section className="trick">
-        {table.map((play) => (
-          <figure key={play.card}>
-            <img src={cards[play.card]?.img} alt={cards[play.card]?.name} />
-            <figcaption>{NAMES[play.seat]}</figcaption>
-          </figure>
-        ))}
-      </section>
-      <ul className="log">{log.map((line, i) => <li key={i}>{line}</li>)}</ul>
-      {!busy && view.result && (
-        <p className="result">
-          {NAMES[view.declarer!]} {view.result.won ? 'gewinn' : 'verlier'}{view.declarer === 0 ? 'st' : 't'} mit {view.result.points} Punkten.
-        </p>
+    <div className="stube">
+      <Wall round={round} tricks={shown.tricks} record={record} disabled={!idle} inert={plaque} onNew={start} />
+      <Table cards={cards} shown={shown} bubbles={bubbles} inert={plaque} over={!!view.result && idle} />
+
+      <footer className={idle && shown.toMove === 0 && !view.result ? 'turn' : ''} inert={plaque}>
+        <div className="prompt" aria-live="polite">
+          <span data-testid="prompt-text" className={idle && error ? 'error' : ''}>{hint}</span>
+          {idle && view.phase === 'bid' && view.legal_actions.map((a) => (
+            <button key={a.type} className="red" onClick={() => send(a)}>{LABELS[a.type] ?? a.type}</button>
+          ))}
+          {idle && view.phase === 'keep' && (
+            <button className="red" disabled={picked.length !== 2} onClick={() => send({ type: 'behalten', cards: picked })}>
+              Behalten
+            </button>
+          )}
+          {result && !plaque && <button className="red" autoFocus onClick={start}>Neue Runde</button>}
+        </div>
+        <Hand cards={cards} hand={shown.hand} view={view} idle={idle} picked={picked} onPick={setPicked} onSend={send} />
+      </footer>
+
+      {plaque && (
+        <Plaque
+          won={(view.declarer === 0) === result.won}
+          line={`${view.declarer === 0 ? 'Du hast' : `${NAMES[view.declarer!]} hat`} ${result.points} von 79 Punkten.`}
+          error={error} onNew={start} onClose={() => setClosed(game.id)}
+        />
       )}
-      <p className="hint">{error || hint} {view.leger_size > 0 && <em>Leger: {view.leger_size} Karten verdeckt</em>}</p>
-      <div className="actions">
-        {view.phase === 'bid' && view.legal_actions.map((a) => (
-          <button key={a.type} onClick={() => send(a)}>{LABELS[a.type]}</button>
-        ))}
-        {exchanging && <button disabled={picked.length !== 2} onClick={() => send({ type: 'behalten', cards: picked })}>Behalten</button>}
-      </div>
-      <section className="hand">
-        {view.hand.map((id) => (
-          <button key={id} title={cards[id]?.name} onClick={() => click(id)}
-            className={`${picked.includes(id) ? 'picked' : ''} ${view.phase !== 'play' || busy || playable.has(id) ? '' : 'blocked'}`}>
-            <img src={cards[id]?.img} alt={cards[id]?.name} />
-          </button>
-        ))}
-      </section>
-    </main>
+    </div>
   );
 }

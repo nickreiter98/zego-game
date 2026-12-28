@@ -18,11 +18,12 @@ const until = (text: string) => waitFor(() => expect(prompt()).toBe(text));
 const ev = (type: string, seat: number, extra: Partial<GameEvent> = {}): GameEvent => ({ type, seat, ...extra });
 
 describe('loading', () => {
-  it('shows that the Stube is being heated, without controls', () => {
+  it('shows that the Stube is being heated, without controls', async () => {
     fakeServer({ create: [game(view())] });
     render(<App />);
     expect(screen.getByText('Die Stube wird eingeheizt …')).toBeTruthy();
     expect(screen.queryAllByRole('button')).toHaveLength(0);
+    await until('Deine Ansage:'); // let the load finish before the next test
   });
 });
 
