@@ -3,7 +3,9 @@ import { NAMES, View } from '../api';
 import { signed, title } from '../text';
 import Dialog from './Dialog';
 
-type Props = { view: View; error: string; onNext: () => void; onNew: () => void; onClose: () => void };
+type Props = { view: View; error: string; onNext: () => void; onNew: () => void; onClose: () => void;
+  next?: { label: string; go: () => void };  // instead of the next round, in the training
+};
 
 const has = (seat: number) => (seat === 0 ? 'Du hast' : `${NAMES[seat]} hat`);
 
@@ -52,7 +54,7 @@ function Ranking({ totals }: { totals: number[] }) {
   </>;
 }
 
-export default function Plaque({ view, error, onNext, onNew, onClose }: Props) {
+export default function Plaque({ view, error, onNext, onNew, onClose, next }: Props) {
   const { payments } = view.result!;
   const heading = payments[0] > 0 ? 'Gewonnen!' : payments[0] < 0 ? 'Verloren' : 'Unentschieden';
   return (
@@ -69,7 +71,7 @@ export default function Plaque({ view, error, onNext, onNew, onClose }: Props) {
       </table>
       {view.game_over && <Ranking totals={view.totals} />}
       {error && <p className="error" role="alert">{error}</p>}
-      {view.game_over
+      {next ? <button className="red" onClick={next.go}>{next.label}</button> : view.game_over
         ? <button className="red" onClick={onNew}>Neues Spiel</button>
         : <button className="red" onClick={onNext}>Nächste Runde</button>}
       <button className="wood" onClick={onClose}>Tisch ansehen</button>

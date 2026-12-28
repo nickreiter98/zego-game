@@ -6,7 +6,8 @@ import Quiz from './components/Quiz';
 import Stube from './components/Stube';
 import { QUIZZES } from './quizzes';
 
-const TABLES: Record<number, string> = { 2: 'stich', 5: 'leger' };  // chapters with an exercise at the table
+const TABLES: Record<number, string> = { 2: 'stich', 5: 'leger', 11: 'runde' };
+const FIRST_ROUND = 11;  // its exercise is followed by the free round  // chapters with an exercise at the table
 
 const DONE = 'cego.training.read';  // the ticks, kept across visits
 const CHAPTER = 'cego.training.chapter';  // the chapter read last
@@ -46,6 +47,9 @@ export default function App() {
   if (mode === 'training') {
     // Exercises live at #training/N/uebung: a quiz in the book, or the table.
     const table = TABLES[chapter];
+    if (page === 'frei' && chapter === FIRST_ROUND) {
+      return <Stube key="frei" nav={nav} free={{ back: `#training/${chapter}` }} />;
+    }
     if (page === 'uebung' && table) {
       const contents = (
         <nav className="chapters" aria-label="Kapitel">
@@ -61,13 +65,16 @@ export default function App() {
           <a className="to-text" href={`#training/${chapter}`}>← Zum Kapitel</a>
         </nav>
       );
+      const first = chapter === FIRST_ROUND;
       return <Stube key={table} nav={nav} exercise={{ name: table, contents, onDone: tick,
-        onNext: () => { location.hash = `#training/${chapter + 1}`; } }} />;
+        next: first ? 'Zur freien Runde' : undefined,
+        onNext: () => { location.hash = first ? `#training/${chapter}/frei` : `#training/${chapter + 1}`; } }} />;
     }
     const quiz = QUIZZES[chapter];
     const exercise = page === 'uebung' && quiz
       ? <Quiz key={chapter} chapter={chapter} quiz={quiz} onPassed={tick} /> : undefined;
-    return <Lesson chapter={chapter} done={done} nav={nav} onRead={read} exercise={exercise} practise={!!quiz || !!table} />;
+    return <Lesson chapter={chapter} done={done} nav={nav} onRead={read} exercise={exercise} practise={!!quiz || !!table}
+      free={chapter === FIRST_ROUND && done.includes(chapter)} />;
   }
   return (
     <div className="loading start">

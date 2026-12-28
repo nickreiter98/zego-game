@@ -106,7 +106,7 @@ Weiter mit der Hand aus Kapitel 4. Resi begleitet alle elf Stiche und hält an d
 Danach **freie Runde**: normale Karten gegen die drei, Knopf „Resi, was würdest du tun?“.
 
 Die Karten der Mitspieler und die genaue Stichfolge werden beim Bauen mit der Regel-Engine
-festgelegt und hier nachgetragen.
+festgelegt; sie stehen in `backend/app/training/exercises.py` (`OTHERS`, `MOVES`).
 
 ## Kapitel 6: Steigern
 

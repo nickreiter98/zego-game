@@ -6,9 +6,10 @@ import Resi from './Resi';
 type Props = { chapter: number; done: number[]; nav: ReactNode; onRead: () => void;
   exercise?: ReactNode;  // shown instead of the text, at #training/N/uebung
   practise?: boolean;  // there is an exercise to link to
+  free?: boolean;  // the free round is open
 };
 
-export default function Lesson({ chapter, done, nav, onRead, exercise, practise }: Props) {
+export default function Lesson({ chapter, done, nav, onRead, exercise, practise, free }: Props) {
   const { part, title, say, body } = CHAPTERS[chapter];
   const next = CHAPTERS[chapter + 1];
   useEffect(() => { window.scrollTo?.(0, 0); }, [chapter, !exercise]);
@@ -43,6 +44,7 @@ export default function Lesson({ chapter, done, nav, onRead, exercise, practise 
         <footer className="pager">
           {exercise ? <a className="back-link" href={`#training/${chapter}`}>← Zum Kapitel</a>
             : chapter > 0 ? <a className="back-link" href={`#training/${chapter - 1}`}>← Zurück</a> : <span />}
+          {free && !exercise && <a className="next practise" href={`#training/${chapter}/frei`}>Freie Runde</a>}
           {practise && !exercise &&
             <a className="next practise" href={`#training/${chapter}/uebung`}>Jetzt selbst probieren</a>}
           <a className="next" href={next ? `#training/${chapter + 1}` : '#spielen'} onClick={onRead}>

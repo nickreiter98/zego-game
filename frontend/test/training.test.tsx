@@ -1,9 +1,9 @@
-// Acceptance examples of specs/training/spec.md, slices 1 and 2. Numbers are those of the spec.
+// Acceptance examples of specs/training/spec.md, slices 1 to 4. Numbers are those of the spec.
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import App from '../src/App';
-import { fakeServer, game, playing, view } from './server';
+import { contract, fakeServer, game, playing, view } from './server';
 
 // The names as the server lists them.
 const suit = (name: string) => ['Hanor', 'Dame', 'Ritter', 'Bue'].map((rank) => `${name}-${rank}`);
@@ -427,5 +427,90 @@ describe('training, slice 3: exercises at the table', () => {
     await userEvent.click(retry);
     await says('Stich eins');
     expect(sessionStorage.getItem('cego.training.stich')).toBe('u1');
+  });
+});
+
+describe('training, slice 4: first round, free round, hint', () => {
+  const card = (name: string) => within(screen.getByRole('group', { name: 'Deine Karten' }))
+    .getByRole('button', { name });
+  const resi = () => screen.getByRole('region', { name: 'Resi erklärt' }).textContent;
+  const marked = () => [...document.querySelectorAll('.marked')].map((el) => el.getAttribute('title') ?? el.textContent);
+  const ask = () => userEvent.click(screen.getByRole('button', { name: 'Resi, was würdest du tun?' }));
+  const move = (name: string) => ({ type: 'karte', card: id(name) });
+
+  it('13: guided round: the expected card is highlighted, at the end the settlement, the tick and the free round', async () => {
+    const lesson = (say: string, expected: object | null, done = false) =>
+      ({ say, step: 1, steps: 11, done, expected: expected as never });
+    const first = { ...game(playing([id('Gstiess'), id('Truck20')], {
+      hand: [id('Gstiess'), id('Truck20')] }), [], 0, 'u1'), lesson: lesson('Fang oben an.', move('Gstiess')) };
+    const end = { ...game(view({ phase: 'lesson_done', hand: [], legal_actions: [], declarer: 0,
+      contract: contract('Cego', 0), totals: [30, -10, -10, -10],
+      result: { kind: 'leger', won: true, declarer_points: 48, tricks_taken: 5, fach: 2, factor: 1, game: 10,
+        payments: [30, -10, -10, -10] } }), [], 1, 'u1'), lesson: lesson('Schmier deinem Mitspieler.', null, true) };
+    const server = fakeServer({ cards, create: [first, game(view(), [], 0, 'f1')],
+      act: [{ status: 422, detail: 'Nimm die markierte Karte.' }, end] });
+    location.hash = '#training/11/uebung';
+    render(<App />);
+    await waitFor(() => expect(resi()).toContain('Fang oben an.'));
+    expect(server.requests.find((r) => r.url === '/api/training')?.body).toEqual({ exercise: 'runde' });
+    expect(marked()).toEqual(['Gstieß']);
+    await userEvent.click(card('Trumpf 20'));
+    await waitFor(() => expect(resi()).toContain('Nimm die markierte Karte.'));
+    await userEvent.click(card('Gstieß'));
+    const plaque = await screen.findByRole('dialog', { name: 'Rundenende' });
+    expect(plaque.textContent).toContain('48 von 79 Punkten');
+    expect(screen.queryByRole('button', { name: 'Nächste Runde' })).toBeNull();
+    expect(localStorage.getItem('cego.training.read')).toBe('[11]');
+    await userEvent.click(within(plaque).getByRole('button', { name: 'Zur freien Runde' }));
+    await atTable();
+    expect(location.hash).toBe('#training/11/frei');
+    expect(server.requests.filter((r) => r.url === '/api/games' && r.method === 'POST')).toHaveLength(1);
+    expect(sessionStorage.getItem('cego.training.frei')).toBe('f1');
+    expect(screen.getByRole('button', { name: 'Resi, was würdest du tun?' })).toBeTruthy();
+    await go('#training/11');
+    expect(link('Freie Runde').getAttribute('href')).toBe('#training/11/frei');
+  });
+
+  const free = (first: ReturnType<typeof game>, ...hints: object[]) => {
+    const server = fakeServer({ cards, create: [first],
+      read: hints.map((action) => ({ action }) as never) });
+    location.hash = '#training/11/frei';
+    render(<App />);
+    return server;
+  };
+
+  it('14: free round: the hint highlights the announcement and changes nothing', async () => {
+    const server = free(game(view()), { type: 'solo' });
+    await atTable();
+    expect(marked()).toEqual([]);
+    await ask();
+    await waitFor(() => expect(marked()).toEqual(['Solo']));
+    expect(server.requests.at(-1)).toMatchObject({ method: 'GET', url: '/api/games/g1/hint' });
+    expect(server.actions()).toHaveLength(0);
+  });
+
+  it.each([
+    ['card', playing([id('Herz-03'), id('Truck05')], { hand: [id('Herz-03'), id('Truck05')] }), move('Herz-03'),
+      ['Herz 3']],
+    ['discard', view({ phase: 'discard', hand: [id('Herz-Dame'), id('Karo-04')], legal_actions: [
+      { type: 'druecken', card: id('Herz-Dame') }, { type: 'druecken', card: id('Karo-04') }] }),
+    { type: 'druecken', card: id('Karo-04') }, ['Karo 4']],
+    ['exchange', view({ phase: 'keep', hand: [id('Truck20'), id('Truck14'), id('Herz-Hanor')], legal_actions: [
+      { type: 'behalten', cards: [id('Truck20'), id('Truck14')], shown: [] }] }),
+    { type: 'behalten', cards: [id('Truck20'), id('Truck14')], shown: [] }, ['Trumpf 20', 'Trumpf 14']],
+  ])('14: free round: the hint highlights the %s', async (_, table, action, names) => {
+    free(game(table), action);
+    await userEvent.click(await screen.findByRole('button', { name: 'Resi, was würdest du tun?' }));
+    await waitFor(() => expect(marked()).toEqual(names));
+  });
+
+  it('14: playing has no hint; 15: nor is there one without your own turn', async () => {
+    fakeServer({ cards, create: [game(view()), game(playing([], { to_move: 1 }), [], 0, 'f1')] });
+    render(<App />);
+    await atTable();
+    expect(screen.queryByRole('button', { name: /was würdest du tun/ })).toBeNull();
+    await go('#training/11/frei');
+    await screen.findByRole('group', { name: 'Deine Karten' });
+    expect(screen.queryByRole('button', { name: /was würdest du tun/ })).toBeNull();
   });
 });

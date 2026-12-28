@@ -461,3 +461,8 @@ figure th, figure td { padding: 4px 16px; border: 1px solid #fff4; }
 .quiz button[aria-pressed="true"] { opacity: 1; outline: 4px solid #2f7a4d; }
 .page .quiz .resi.wrong { background: #ffd9d0; }
 .quiz .resi.wrong ~ .answers button[aria-pressed="true"] { outline-color: #8f1812; }
+
+/* Resi's suggestion: the expected move of the guided round, or the hint */
+.card.marked, button.marked { outline: 3px solid #5fe08a; outline-offset: 2px; box-shadow: 0 0 16px #5fe08a; }
+.card.marked { translate: 0 calc(var(--cw) * -.2); }
+.prompt .to-chapter { color: inherit; }

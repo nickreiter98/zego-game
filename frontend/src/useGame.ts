@@ -13,6 +13,8 @@ export type Source = { key: string; url: string; body: object; deals: boolean };
 export const PLAY: Source = { key: 'cego.game', url: '/api/games', body: {}, deals: true };
 export const exerciseSource = (exercise: string): Source =>
   ({ key: `cego.training.${exercise}`, url: '/api/training', body: { exercise }, deals: false });
+/** The free round of the training: a normal game with its own id. */
+export const FREE: Source = { ...PLAY, key: 'cego.training.frei' };
 type Bubbles = Record<number, string>;
 
 /** The announcements so far, for the seats that keep their bubble during the bidding. */
@@ -29,6 +31,7 @@ export function useGame(source: Source) {
   const [activity, setActivity] = useState<Activity>('moving');
   const [error, setError] = useState('');
   const [deals, setDeals] = useState(0);
+  const [tip, setTip] = useState<{ at: string; action: Action } | null>(null);  // Resi's suggestion for one view
 
   // Refs: a replay and a second click both need the current value, not that of the last render.
   const running = useRef(false);
@@ -198,6 +201,12 @@ export function useGame(source: Source) {
 
   const nextRound = () => exclusive(async () => deal(await post('rounds', {})));
 
+  const at = game ? `${game.id}:${game.version}` : '';
+  const ask = () => exclusive(async () => {
+    const { action } = await request<{ action: Action }>(`${source.url}/${game!.id}/hint`);
+    setTip({ at, action });
+  });
+
   const started = useRef(false);
   useEffect(() => {
     left.current = false;
@@ -209,5 +218,6 @@ export function useGame(source: Source) {
     void resume();
   }, []);
 
-  return { cards, game, shown, bubbles, activity, error, deals, start, resume, send, nextRound };
+  return { cards, game, shown, bubbles, activity, error, deals, start, resume, send, nextRound,
+    ask, tip: tip?.at === at ? tip.action : null };
 }

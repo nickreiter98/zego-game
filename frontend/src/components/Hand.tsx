@@ -6,9 +6,10 @@ import type { Exchange } from '../exchange';
 type Props = {
   cards: Record<number, Card>; hand: number[]; laid: number[]; view: View; idle: boolean;
   exchange: Exchange; onSend: (action: Action) => void;
+  marked: number[];  // cards Resi points at
 };
 
-export default function Hand({ cards, hand, laid, view, idle, exchange, onSend }: Props) {
+export default function Hand({ cards, hand, laid, view, idle, exchange, onSend, marked }: Props) {
   const keeping = idle && view.phase === 'keep';
   const dims = idle && ['keep', 'discard', 'play'].includes(view.phase);
 
@@ -33,7 +34,8 @@ export default function Hand({ cards, hand, laid, view, idle, exchange, onSend }
           // aria-disabled, not disabled: a disabled button would drop the keyboard focus
           <button key={id} data-spot={`card-${id}`} title={cards[id].name} onClick={() => click(id)}
             aria-disabled={!usable} aria-pressed={keeping ? picked : undefined}
-            className={`card ${picked ? 'picked' : ''} ${open ? 'laid' : ''} ${dims && !usable && !open ? 'blocked' : ''}`}
+            className={`card ${picked ? 'picked' : ''} ${open ? 'laid' : ''} ${dims && !usable && !open ? 'blocked' : ''} ${marked.includes(id) ? 'marked' : ''}`}
+            aria-description={marked.includes(id) ? 'Resis Vorschlag' : undefined}
             style={{ '--d': i - (hand.length - 1) / 2 } as CSSProperties}>
             <img src={cards[id].img} alt={cards[id].name} />
           </button>

@@ -27,7 +27,7 @@ npm run dev        # http://localhost:5173
 ## Training
 
 The app opens on a start page: **Training** (`#training/N`, a textbook of 12 chapters) or **Spielen** (`#spielen`).
-At the table, **Spielformen** lists all games at a glance. Two chapters have a quiz and two an exercise at the table (`#training/N/uebung`); the guided first round follows, see `specs/training/spec.md`.
+At the table, **Spielformen** lists all games at a glance. Two chapters have a quiz and two an exercise at the table (`#training/N/uebung`); the last chapter has a guided first round and then a free round with Resi's hint, see `specs/training/spec.md`.
 
 ## Test
 
