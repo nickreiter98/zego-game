@@ -1,0 +1,40 @@
+#!/bin/bash
+# First boot of the Cego server. Log: /var/log/cloud-init-output.log
+set -euxo pipefail
+export HOME=/root DEBIAN_FRONTEND=noninteractive
+
+# Attaching the Elastic IP cuts open connections, so download nothing before it is there.
+public_ip() {
+    python3 - <<'PY'
+import urllib.request as u
+base = "http://169.254.169.254/latest/"
+token = u.urlopen(u.Request(base + "api/token", method="PUT", headers={"X-aws-ec2-metadata-token-ttl-seconds": "60"}), timeout=5).read().decode()
+print(u.urlopen(u.Request(base + "meta-data/public-ipv4", headers={"X-aws-ec2-metadata-token": token}), timeout=5).read().decode())
+PY
+}
+for i in $(seq 120); do
+    [ "$(public_ip || true)" = "${public_ip}" ] && break
+    [ "$i" != 120 ]
+    sleep 5
+done
+
+fallocate -l 1G /swapfile
+chmod 600 /swapfile
+mkswap /swapfile
+swapon /swapfile
+echo '/swapfile none swap sw 0 0' >>/etc/fstab
+
+apt_get() { apt-get -o DPkg::Lock::Timeout=300 -o Acquire::Retries=5 "$@"; }
+apt_get update
+apt_get install -y ca-certificates curl docker.io docker-cli docker-compose docker-buildx git
+
+# The Debian image has no SSM agent.
+curl -fsSL --retry 5 -o /tmp/amazon-ssm-agent.deb \
+    "https://s3.${region}.amazonaws.com/amazon-ssm-${region}/latest/debian_arm64/amazon-ssm-agent.deb"
+dpkg -i /tmp/amazon-ssm-agent.deb
+systemctl enable --now amazon-ssm-agent docker
+
+git clone --branch main "${repo_url}" /opt/cego
+cd /opt/cego
+echo "DOMAIN=${domain}" >.env
+docker compose up -d --build

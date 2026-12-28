@@ -37,6 +37,23 @@ Games live in memory: a restart ends running games. There is no login.
 
 Locally the same command serves the game at http://localhost (with Colima: `colima start` first).
 
+## Deployment (AWS)
+
+Terraform in `infra/` creates one `t4g.micro` (Debian, ARM64) in eu-central-1 and points `cego.nick-reiter-consulting.de` to it, about 11.50 USD/month without VAT. You need Terraform, the AWS CLI and credentials for the account that holds the zone.
+
+```sh
+terraform -chdir=infra init && terraform -chdir=infra apply
+./infra/smoke.sh      # live check, after the first boot (several minutes)
+./infra/deploy.sh     # update the server to the current main
+terraform -chdir=infra destroy
+```
+
+- HTTPS only: port 80 is closed, so an explicit `http://` link does not load.
+- No SSH. Admin with `aws ssm start-session --target <instance_id>`; first boot log: `/var/log/cloud-init-output.log`.
+- The server builds what is on `main` of the public repository.
+- The Terraform state is a local file in `infra/`; keep it, without it Terraform no longer knows the server.
+- `destroy` deletes the `cego` record; the value it had before is not restored.
+
 ## Training
 
 The app opens on a start page: **Training** (`#training/N`, a textbook of 12 chapters) or **Spielen** (`#spielen`).
@@ -44,13 +61,13 @@ At the table, **Spielformen** lists all games at a glance. Two chapters have a q
 
 ## Test
 
-After the setup above and with Docker running, one command runs all tests (backend, frontend, type check, build and the containers):
+After the setup above and with Docker running, one command runs all tests (backend, frontend, type check, build, the containers and the offline infrastructure tests, which need Terraform):
 
 ```sh
-./test.sh && ./test_docker.sh
+./test.sh && ./test_docker.sh && ./infra/test.sh
 ```
 
-Without Docker, `./test.sh` alone runs everything but the containers. If ports 80/443 are taken: `HTTP_PORT=8080 HTTPS_PORT=8443 ./test_docker.sh` (the prefix applies to the second script only).
+Without Docker, leave out `./test_docker.sh`. If ports 80/443 are taken: `HTTP_PORT=8080 HTTPS_PORT=8443 ./test_docker.sh` (the prefix goes directly before `./test_docker.sh`).
 
 The phone layout needs a real browser and is checked separately, with the dev server running:
 

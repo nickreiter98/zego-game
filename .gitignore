@@ -5,3 +5,8 @@ node_modules/
 dist/
 .venv/
 .env
+infra/.terraform/
+*.tfstate
+*.tfstate.*
+.terraform.tfstate.lock.info
+*.tfplan
