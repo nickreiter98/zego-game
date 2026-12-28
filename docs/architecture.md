@@ -42,7 +42,7 @@ Phases: `bid → keep → discard → play → done`. Solo, special games and R�
 Bidding has the stages `solo → gegensolo` or `solo → sonder → steigern → ansage`.
 
 The view holds only what the seat may see: its hand, hand sizes, `dealer`, `vorhand`, `bidding` (holder, level, factor, announcements),
-`contract`, `shown` (cards laid open), `open_hand`, `trick`, `last_trick`, `tricks_won`, `result`
+`contract`, `shown` (cards laid open and still in the hand), `laid_open` (also those already played), `open_hand`, `trick`, `last_trick`, `tricks_won`, `result`
 (per kind of contract, always with `payments` per seat), `round`, `totals`, `history` and `game_over`.
 
 ## Engine

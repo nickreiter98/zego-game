@@ -31,3 +31,10 @@ After the setup above, one command runs the backend tests, the frontend tests an
 ```sh
 ./test.sh
 ```
+
+The phone layout needs a real browser and is checked separately, with the dev server running:
+
+```sh
+uv run --with playwright playwright install chromium   # once
+uv run --with playwright python tools/check_layout.py
+```

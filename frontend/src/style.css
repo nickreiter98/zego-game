@@ -280,7 +280,11 @@ footer { display: flex; flex-direction: column; align-items: center; min-width: 
   .slate dd { letter-spacing: 0; }
   .slate h2 { border: 0; }
   .slate p { display: none; }
-  .last { right: 4px; top: auto; bottom: 34px; }
+  .last { right: 4px; top: auto; bottom: 4px; }
+  /* at the very bottom, below the trick and beside "Letzter Stich" */
+  .contract { bottom: 6px; left: 6px; right: 6px; font-size: 12px; line-height: 1.25; }
+  .table:has(.last) .contract { right: 120px; }
+  .bubble:not(.mine) { white-space: normal; width: max-content; max-width: 46vw; text-align: center; }
   .plaque { padding: 14px 10px 16px; }
   .plaque th, .plaque td { padding: 1px 4px; font-size: 13px; }
   .prompt { font-size: 15px; }
@@ -291,6 +295,19 @@ footer { display: flex; flex-direction: column; align-items: center; min-width: 
   .felt { inset: 24px 3% 4px; border-width: 8px; border-radius: 36px; }
   .leger { left: 17%; top: 14%; }
   .portrait { width: 46px; }
+}
+@media (max-width: 900px) {
+  .seat-2 .bubble { left: 50%; top: 100%; translate: -50% 0; }  /* beside her it would leave the screen */
+}
+@media (max-width: 420px) {
+  /* one tally per line, or the totals leave the screen */
+  .slate { padding: 2px 5px; }
+  .slate dl { grid-template-columns: 1fr; }
+  .slate dl div { gap: 3px; }
+  .wall { gap: 4px; padding: 4px 4px 0; }
+  .sign { padding: 2px 6px 4px; }
+  .plaque { margin: 4px; padding-left: 6px; padding-right: 6px; }  /* the score sheet has six columns */
+  .plaque th, .plaque td { padding: 1px 3px; font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before { animation: none !important; transition: none !important; }
