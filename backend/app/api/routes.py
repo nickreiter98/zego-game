@@ -4,6 +4,7 @@ from pydantic import BaseModel
 
 from .. import cego
 from ..games import service
+from ..training import service as training
 
 router = APIRouter(prefix="/api")
 
@@ -19,6 +20,10 @@ class Action(BaseModel):
 
 class Version(BaseModel):
     version: int
+
+
+class Exercise(BaseModel):
+    exercise: str
 
 
 def _call(function, *args):
@@ -55,3 +60,19 @@ def act(game_id: str, action: Action):
 @router.post("/games/{game_id}/rounds")
 def next_round(game_id: str, body: Version):
     return _call(service.next_round, game_id, body.version)
+
+
+@router.post("/training")
+def start_exercise(body: Exercise):
+    return _call(training.create, body.exercise)
+
+
+@router.get("/training/{exercise_id}")
+def read_exercise(exercise_id: str):
+    return _call(training.read, exercise_id)
+
+
+@router.post("/training/{exercise_id}/actions")
+def move_in_exercise(exercise_id: str, action: Action):
+    return _call(training.act, exercise_id, action.version,
+                 action.model_dump(exclude={"version"}, exclude_none=True))
