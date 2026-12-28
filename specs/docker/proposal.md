@@ -12,7 +12,7 @@ Ziel: Die Anwendung später mit wenig Aufwand auf einem Server laufen lassen.
 
 ## Stand des Spikes (`spike/docker`)
 
-Lokal gebaut und geprüft: Container "healthy", Startseite, JS/CSS und alle 54 Kartenbilder erreichbar, neues Spiel anlegbar. Nicht geprüft: Spielen im Browser, Build auf einem amd64-Server.
+Auf dem Stand vor PR #2 (Training) lokal gebaut und geprüft: Container "healthy", Startseite, JS/CSS und alle 54 Kartenbilder erreichbar, neues Spiel anlegbar. Nicht geprüft: Spielen im Browser, Build auf einem amd64-Server.
 
 ## Offene Punkte und Empfehlung
 
