@@ -1,4 +1,4 @@
-"""Erzeugt assets/pixel_cards/*.png (160×300) aus den Kartenvorlagen und eine Übersichtsseite.
+"""Erzeugt assets/pixel_cards/*.png (160×300) aus den Kartenvorlagen.
 
 Aufruf: python3 build_pixel.py
 """
@@ -346,27 +346,11 @@ def build(name):
     raise SystemExit(f"Unbekannte Karte: {name}")
 
 
-GALLERY = """<!DOCTYPE html>
-<html lang="de"><head><meta charset="utf-8"><title>Cego – Pixel-Deck</title>
-<style>
-  body {{ margin: 0; padding: 20px; background: #0f4a2e; color: #f4efe2; font: 13px system-ui, sans-serif; }}
-  main {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 18px; }}
-  figure {{ margin: 0; text-align: center; }}
-  img {{ width: 160px; height: 300px; image-rendering: pixelated; }}
-</style></head><body><h1>Cego · Pixel-Deck ({count} Karten)</h1><main>
-{cards}
-</main></body></html>
-"""
-
-
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     names = sorted(p.stem for p in SRC.glob("*.png"))
     for name in names:
         png.write(OUT / f"{name}.png", finish(build(name)))
-    cards = "\n".join(f'<figure><img src="../assets/pixel_cards/{n}.png" alt="{n}"><figcaption>{n}</figcaption></figure>'
-                      for n in names)
-    (ROOT / "prototype/pixel_deck.html").write_text(GALLERY.format(count=len(names), cards=cards), encoding="utf-8")
     print(f"{len(names)} Karten erzeugt")
 
 
