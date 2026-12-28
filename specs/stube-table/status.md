@@ -1,6 +1,6 @@
 # stube-table: status
 
-- Phase: 5 (implement), spec approved
+- Phase: 6 (test)
 - Base commit: d5844d7 (origin/main)
 - Branches: feat/stube-table; spike/stube-table, tag spike-stube-table-approved
 - Worktree: .claude/worktrees/concurrent-painting-crayon
