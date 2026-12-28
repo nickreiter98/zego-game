@@ -30,3 +30,12 @@ def _cards():
 
 CARDS = _cards()
 SEATS = range(4)
+
+
+_SUIT_ORDER = ["trumpf", "Kreuz", "Pig", "Herz", "Karo"]
+
+
+def hand_order(card_id):
+    """Sort key of a hand: trumps, Kreuz, Pik, Herz, Karo, each strongest first."""
+    card = CARDS[card_id]
+    return _SUIT_ORDER.index(card["suit"]), -card["strength"]

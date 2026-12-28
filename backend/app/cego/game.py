@@ -3,14 +3,14 @@ import copy
 import random
 from itertools import combinations
 
-from .cards import CARDS, SEATS
+from .cards import CARDS, SEATS, hand_order
 
 
 def new_game(seed=None):
     ids = list(CARDS)
     random.Random(seed).shuffle(ids)
     return {"phase": "bid", "to_move": 0, "leger": ids[:10],
-            "hands": [sorted(ids[10 + s * 11:21 + s * 11], reverse=True) for s in SEATS],
+            "hands": [sorted(ids[10 + s * 11:21 + s * 11], key=hand_order) for s in SEATS],
             "declarer": None, "contract": None, "pile": [], "trick": [], "tricks": [], "result": None}
 
 
@@ -55,7 +55,7 @@ def apply(previous, action):
         case "keep":
             keep = action["cards"]
             state["pile"] = [c for c in state["hands"][seat] if c not in keep]
-            state["hands"][seat] = sorted(keep + state["leger"], reverse=True)
+            state["hands"][seat] = sorted(keep + state["leger"], key=hand_order)
             state["leger"] = []
             state["phase"] = "discard"
             events.append({"type": "exchange", "seat": seat})
