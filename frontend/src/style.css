@@ -242,7 +242,9 @@ footer { display: flex; flex-direction: column; align-items: center; min-width: 
   .sign p { display: none; }
   .slate-side { flex-direction: row-reverse; align-items: flex-start; }
   .slate { min-width: 0; font-size: 11px; line-height: 1.2; }
-  .slate dl { display: none; }
+  .slate dl { display: grid; grid-template-columns: 1fr 1fr; column-gap: 8px; }  /* compact tallies */
+  .slate dl div { gap: 4px; }
+  .slate dd { letter-spacing: 0; }
   .slate h2, .slate p { border: 0; }
   .buttons { flex-direction: column; }
   .felt { inset: 24px 3% 4px; border-width: 8px; border-radius: 36px; }
