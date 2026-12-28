@@ -17,7 +17,8 @@ export default function Plaque({ won, line, error, onNew, onClose }: Props) {
   }
 
   return (
-    <div className="overlay" onKeyDown={trap} onMouseDown={(e) => e.target === e.currentTarget && e.preventDefault()}>
+    // a click beside the buttons would take the focus out of the plaque
+    <div className="overlay" onKeyDown={trap} onMouseDown={(e) => !(e.target as Element).closest('button') && e.preventDefault()}>
       <div className="plaque" ref={box} role="dialog" aria-modal="true" aria-labelledby="result">
         <h2 id="result">{won ? 'Gewonnen!' : 'Verloren'}</h2>
         <p>{line}</p>

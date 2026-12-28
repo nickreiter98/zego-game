@@ -248,6 +248,13 @@ describe('9. result', () => {
     expect(screen.getByText('Du: 1 gewonnen · 0 verloren')).toBeTruthy();
   });
 
+  it('keeps the focus inside the plaque when its text is clicked', async () => {
+    const { user, plaque } = await finish(0, 44, true);
+    await waitFor(() => expect(document.activeElement).toBe(button('Neue Runde')));
+    await user.click(plaque.getByText('Du hast 44 von 79 Punkten.'));
+    expect(document.activeElement).toBe(button('Neue Runde'));
+  });
+
   it('keeps the focus inside the plaque', async () => {
     const { user } = await finish(0, 44, true);
     const [again, look] = [button('Neue Runde'), button('Tisch ansehen')];
