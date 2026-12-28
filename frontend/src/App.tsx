@@ -6,6 +6,8 @@ import Quiz from './components/Quiz';
 import Stube from './components/Stube';
 import { QUIZZES } from './quizzes';
 
+const TABLES: Record<number, string> = { 2: 'stich', 5: 'leger' };  // chapters with an exercise at the table
+
 const DONE = 'cego.training.read';  // the ticks, kept across visits
 const CHAPTER = 'cego.training.chapter';  // the chapter read last
 
@@ -40,13 +42,32 @@ export default function App() {
     </nav>
   );
 
-  if (mode === 'spielen') return <Stube nav={nav} />;
+  if (mode === 'spielen') return <Stube key="play" nav={nav} />;
   if (mode === 'training') {
-    // Exercises live at #training/N/uebung; so far they are quizzes.
+    // Exercises live at #training/N/uebung: a quiz in the book, or the table.
+    const table = TABLES[chapter];
+    if (page === 'uebung' && table) {
+      const contents = (
+        <nav className="chapters" aria-label="Kapitel">
+          <h2>Kapitel</h2>
+          <ol>
+            {CHAPTERS.map((c, i) => (
+              <li key={c.title}>
+                <a href={`#training/${i}`} title={c.title} className={done.includes(i) ? 'done' : ''}
+                  aria-current={i === chapter ? 'step' : undefined}>{i + 1}</a>
+              </li>
+            ))}
+          </ol>
+          <a className="to-text" href={`#training/${chapter}`}>← Zum Kapitel</a>
+        </nav>
+      );
+      return <Stube key={table} nav={nav} exercise={{ name: table, contents, onDone: tick,
+        onNext: () => { location.hash = `#training/${chapter + 1}`; } }} />;
+    }
     const quiz = QUIZZES[chapter];
     const exercise = page === 'uebung' && quiz
       ? <Quiz key={chapter} chapter={chapter} quiz={quiz} onPassed={tick} /> : undefined;
-    return <Lesson chapter={chapter} done={done} nav={nav} onRead={read} exercise={exercise} practise={!!quiz} />;
+    return <Lesson chapter={chapter} done={done} nav={nav} onRead={read} exercise={exercise} practise={!!quiz || !!table} />;
   }
   return (
     <div className="loading start">

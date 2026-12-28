@@ -10,9 +10,10 @@ type Props = {
   deals: number; view: View; tricks: number[]; disabled: boolean; inert: boolean;
   onNew: () => void; onSheet: () => void; onForms: () => void;
   nav: ReactNode;
+  middle?: ReactNode; side?: ReactNode;  // an exercise puts Resi and the chapters on the wall
 };
 
-export default function Wall({ deals, view, tricks, disabled, inert, onNew, onSheet, onForms, nav }: Props) {
+export default function Wall({ deals, view, tricks, disabled, inert, onNew, onSheet, onForms, nav, middle, side }: Props) {
   const [muted, setState] = useState(isMuted);
   return (
     <header className="wall" inert={inert}>
@@ -21,12 +22,12 @@ export default function Wall({ deals, view, tricks, disabled, inert, onNew, onSh
         {/* the key restarts the cuckoo on every new deal */}
         <Clock key={deals} />
       </div>
-      <div className="window">
+      {middle ?? <div className="window">
         <Landscape />
         <i className="curtain left" /><i className="curtain right" />
-      </div>
+      </div>}
       <div className="slate-side">
-        <div className="slate">
+        {side ?? <div className="slate">
           <h2>Runde {view.round}/12</h2>
           <dl>
             {NAMES.map((name, seat) => (
@@ -38,11 +39,11 @@ export default function Wall({ deals, view, tricks, disabled, inert, onNew, onSh
             ))}
           </dl>
           <p>◆ Geber</p>
-        </div>
+        </div>}
         <div className="buttons">
-          <button className="wood" onClick={onSheet}>Tafel</button>
-          <button className="wood" onClick={onForms}>Spielformen</button>
-          <button className="wood" onClick={onNew} disabled={disabled}>Neues Spiel</button>
+          {!side && <button className="wood" onClick={onSheet}>Tafel</button>}
+          {!side && <button className="wood" onClick={onForms}>Spielformen</button>}
+          <button className="wood" onClick={onNew} disabled={disabled}>{side ? 'Von vorn' : 'Neues Spiel'}</button>
           <button className="wood" onClick={() => { setMuted(!muted); setState(!muted); }}>
             {muted ? 'Ton aus' : 'Ton an'}
           </button>

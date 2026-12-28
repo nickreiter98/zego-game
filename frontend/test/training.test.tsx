@@ -292,3 +292,140 @@ describe('training, slice 2', () => {
     expect(say()).toContain('20 Punkte hast du. Für 40 fehlt dir noch mal so viel.');
   });
 });
+
+describe('training, slice 3: exercises at the table', () => {
+  const hand = (...names: string[]) => names.map(id);
+
+  /** An answer of /api/training. */
+  const exercise = (over: Parameters<typeof playing>[1], say: string, o: { done?: boolean; version?: number; id?: string;
+    events?: Parameters<typeof game>[1] } = {}) => ({
+    ...game(view({ declarer: 0, leger_size: 0, legal_actions: [], ...over }), o.events, o.version ?? 0, o.id ?? 'u1'),
+    lesson: { say, step: 1, steps: 3, done: !!o.done, expected: null },
+  });
+  const trick = (names: string[], say: string, version = 0) => exercise({
+    phase: 'play', hand: hand(...names),
+    legal_actions: names.map((n) => ({ type: 'karte', card: id(n) })),
+  }, say, { version });
+
+  const resi = () => screen.getByRole('region', { name: 'Resi erklärt' }).textContent;
+  const says = (text: string) => waitFor(() => expect(resi()).toContain(text));
+  const card = (name: string) => within(screen.getByRole('group', { name: 'Deine Karten' }))
+    .getByRole('button', { name });
+  const ticked = (title: string) => contents().getByRole('link', { name: new RegExp(title) }).textContent;
+
+  it('10: three tricks one after another; a wrong card is explained and only the right one goes on', async () => {
+    const first = trick(['Herz-03', 'Truck05'], 'Stich eins');
+    const server = fakeServer({
+      cards, create: [first], act: [
+        { status: 422, detail: 'Herz liegt, also Herz.' },
+        trick(['Truck03', 'Herz-Dame'], 'Stich zwei', 1),
+        trick(['Truck02', 'Truck19'], 'Stich drei', 2),
+        exercise({ phase: 'lesson_done', hand: hand('Truck02') }, 'Beides geht.', { done: true, version: 3 }),
+      ],
+    });
+    location.hash = '#training/2/uebung';
+    render(<App />);
+    await says('Stich eins');
+    expect(server.requests.find((r) => r.url === '/api/training')?.body).toEqual({ exercise: 'stich' });
+
+    await userEvent.click(card('Trumpf 5'));
+    await says('Herz liegt, also Herz.');
+    expect(handNames()).toEqual(['Herz 3', 'Trumpf 5']);
+    await userEvent.click(card('Herz 3'));
+    await says('Stich zwei');
+    await userEvent.click(card('Trumpf 3'));
+    await says('Stich drei');
+    expect(screen.queryByRole('button', { name: 'Weiter' })).toBeNull();
+    await userEvent.click(card('Trumpf 19'));
+    await says('Beides geht.');
+    await userEvent.click(await screen.findByRole('button', { name: 'Weiter' }));
+    await reads('Zählen');
+    expect(ticked('Reihum')).toContain('✓');
+    expect(server.actions()).toHaveLength(4);
+  });
+
+  const HAND = ['Truck20', 'Truck14', 'Herz-Hanor'];
+  const keeping = () => exercise({
+    phase: 'keep', hand: hand(...HAND),
+    legal_actions: [[0, 1], [0, 2], [1, 2]].map((two) => (
+      { type: 'behalten', cards: two.map((i) => id(HAND[i])), shown: [] })),
+  }, 'Behalte zwei Karten.');
+
+  async function keep(...names: string[]) {
+    for (const name of names) await userEvent.click(card(name));
+    await userEvent.click(screen.getByRole('button', { name: 'Behalten' }));
+  }
+
+  it('11: keeping trumps 20 and 14 and discarding the queen of hearts passes, ticks and leads on', async () => {
+    const server = fakeServer({
+      cards, create: [keeping()], act: [
+        exercise({ phase: 'discard', hand: hand('Herz-Dame', 'Karo-04'),
+          legal_actions: ['Herz-Dame', 'Karo-04'].map((n) => ({ type: 'druecken', card: id(n) })) },
+        'Eine musst du drücken.', { version: 1 }),
+        exercise({ phase: 'lesson_done', hand: hand('Karo-04') }, 'So macht man’s!', { done: true, version: 2 }),
+      ],
+    });
+    location.hash = '#training/5/uebung';
+    render(<App />);
+    await says('Behalte zwei Karten.');
+    await keep('Trumpf 20', 'Trumpf 14');
+    await says('Eine musst du drücken.');
+    await userEvent.click(card('Herz Dame'));
+    await says('So macht man’s!');
+    expect(server.actions().map((r) => r.body)).toEqual([
+      { version: 0, type: 'behalten', cards: hand('Truck20', 'Truck14'), shown: [] },
+      { version: 1, type: 'druecken', card: id('Herz-Dame') },
+    ]);
+    await userEvent.click(screen.getByRole('button', { name: 'Weiter' }));
+    await reads('Die höheren Spiele');
+    expect(ticked('Cego und der Leger')).toContain('✓');
+  });
+
+  it('12: a wrong choice shows Resi’s explanation and leaves the exercise as it was', async () => {
+    const why = 'Den König zählst du auch, wenn du ihn weglegst.';
+    const server = fakeServer({ cards, create: [keeping()], act: [{ status: 422, detail: why }] });
+    location.hash = '#training/5/uebung';
+    render(<App />);
+    await says('Behalte zwei Karten.');
+    await keep('Trumpf 20', 'Herz König');
+    await says(why);
+    expect(handNames()).toEqual(['Trumpf 20', 'Trumpf 14', 'Herz König']);
+    expect(server.actions()).toHaveLength(1);
+    expect(localStorage.getItem('cego.training.read')).toBeNull();
+  });
+
+  it('15: each exercise keeps its own id across switching and reload', async () => {
+    const stich = trick(['Herz-03'], 'Stich eins');
+    const leger = { ...keeping(), id: 'u2' };
+    const server = fakeServer({ cards, create: [stich, leger], read: [stich, leger] });
+    location.hash = '#training/2/uebung';
+    const app = render(<App />);
+    await says('Stich eins');
+    await go('#training/5/uebung');
+    await says('Behalte zwei Karten.');
+    await go('#training/2/uebung');
+    await says('Stich eins');
+    app.unmount();
+    location.hash = '#training/5/uebung';
+    render(<App />);
+    await says('Behalte zwei Karten.');
+    expect(server.requests.filter((r) => r.method === 'GET' && r.url.startsWith('/api/training')).map((r) => r.url))
+      .toEqual(['/api/training/u1', '/api/training/u2']);
+  });
+
+  it('16: without a server there is a retry; a lost exercise starts anew', async () => {
+    const server = fakeServer({
+      cards, create: [trick(['Herz-03'], 'Stich eins')], read: [{ status: 404, detail: 'Übung nicht gefunden' }],
+    });
+    sessionStorage.setItem('cego.training.stich', 'weg');
+    server.setDown(true);
+    location.hash = '#training/2/uebung';
+    render(<App />);
+    const retry = await screen.findByRole('button', { name: 'Nochmal versuchen' });
+    expect(screen.getByText(/Der Server antwortet nicht/)).toBeTruthy();
+    server.setDown(false);
+    await userEvent.click(retry);
+    await says('Stich eins');
+    expect(sessionStorage.getItem('cego.training.stich')).toBe('u1');
+  });
+});

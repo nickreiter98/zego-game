@@ -1,24 +1,34 @@
-// The table of the Stube. The server decides everything; this only shows views and sends actions.
-import { ReactNode, useState } from 'react';
+// The table of the Stube, for play and for exercises. The server decides everything; this only shows views and sends actions.
+import { ReactNode, useEffect, useState } from 'react';
 import Forms from './Forms';
 import Hand from './Hand';
 import OpenCards from './OpenCards';
 import Plaque from './Plaque';
+import Resi from './Resi';
 import Sheet from './Sheet';
 import Table from './Table';
 import Wall from './Wall';
 import { useExchange } from '../exchange';
 import { actionLabel, currentBid } from '../text';
-import { useGame } from '../useGame';
+import { exerciseSource, PLAY, useGame } from '../useGame';
 
 const HINTS: Record<string, string> = { bid: 'Deine Ansage:', discard: 'Drücke eine Karte.', play: 'Du bist am Zug.' };
 
-export default function Stube({ nav }: { nav: ReactNode }) {
-  const { cards, game, shown, bubbles, activity, error, deals, start, resume, send, nextRound } = useGame();
+type Props = {
+  nav: ReactNode;
+  /** An exercise of the training instead of the game. Give each its own `key`. */
+  exercise?: { name: string; contents: ReactNode; onDone: () => void; onNext: () => void };
+};
+
+export default function Stube({ nav, exercise }: Props) {
+  const { cards, game, shown, bubbles, activity, error, deals, start, resume, send, nextRound } =
+    useGame(exercise ? exerciseSource(exercise.name) : PLAY);
   const exchange = useExchange(game);
   const [closed, setClosed] = useState('');  // the round whose plaque was put away
   const [sheet, setSheet] = useState(false);
   const [forms, setForms] = useState(false);
+  const done = !!game?.lesson?.done && activity === 'idle';
+  useEffect(() => { if (done) exercise?.onDone(); }, [done]);
 
   if (!game || !shown) {
     return (
@@ -37,7 +47,7 @@ export default function Stube({ nav }: { nav: ReactNode }) {
   const plaque = !!result && closed !== round;
   const modal = plaque || sheet || forms;
   const hint = activity === 'dealing' ? 'Es wird gegeben …' : !idle ? ''
-    : error || (view.phase === 'keep' ? exchange.hint : HINTS[view.phase]) || '';
+    : (!exercise && error) || (view.phase === 'keep' ? exchange.hint : HINTS[view.phase]) || '';
 
   function confirm() {
     const action = exchange.confirm();
@@ -48,13 +58,14 @@ export default function Stube({ nav }: { nav: ReactNode }) {
     <div className="stube">
       <Wall deals={deals} view={view} tricks={shown.tricks} disabled={!idle} inert={modal}
         onNew={start} onSheet={() => setSheet(true)}
-        onForms={() => setForms(true)} nav={nav} />
+        onForms={() => setForms(true)} nav={nav} side={exercise?.contents}
+        middle={exercise && <Resi text={error || game.lesson?.say || ''} wrong={!!error} />} />
       <Table cards={cards} shown={shown} bubbles={bubbles} bid={currentBid(view)} inert={modal} over={!!view.result && idle} />
 
       <footer className={idle && shown.toMove === 0 && !view.result ? 'turn' : ''} inert={modal}>
         <OpenCards cards={cards} shown={shown} />
         <div className="prompt" aria-live="polite">
-          <span data-testid="prompt-text" className={idle && error ? 'error' : ''}>{hint}</span>
+          <span data-testid="prompt-text" className={idle && error && !exercise ? 'error' : ''}>{hint}</span>
           {idle && view.phase === 'bid' && view.legal_actions.map((a) => (
             <button key={a.type + (a.ulti ?? '')} className="red" onClick={() => send(a)}>{actionLabel(a, view)}</button>
           ))}
@@ -62,6 +73,7 @@ export default function Stube({ nav }: { nav: ReactNode }) {
             {exchange.back && <button className="wood" onClick={exchange.back}>Zurück</button>}
             <button className="red" disabled={!exchange.complete} onClick={confirm}>{exchange.button}</button>
           </>}
+          {done && <button className="red" onClick={exercise?.onNext}>Weiter</button>}
           {result && !plaque && (view.game_over
             ? <button className="red" autoFocus onClick={start}>Neues Spiel beginnen</button>
             : <button className="red" autoFocus onClick={nextRound}>Nächste Runde</button>)}

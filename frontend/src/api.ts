@@ -30,7 +30,9 @@ export type View = {
   legal_actions: Action[]; result: Result | null;
   round: number; totals: number[]; history: Round[]; game_over: boolean;
 };
-export type Game = { id: string; version: number; view: View; events: GameEvent[] };
+/** Resi's part of an exercise. */
+export type Lesson = { say: string; step: number; steps: number; done: boolean; expected: Action | null };
+export type Game = { id: string; version: number; view: View; events: GameEvent[]; lesson?: Lesson };
 export type Card = { id: number; name: string; img: string };
 
 export const NAMES = ['Du', 'Resi', 'Bärbel', 'Xaver'];  // counter-clockwise: you, right, top, left

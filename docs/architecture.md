@@ -31,6 +31,10 @@ only loads the card list. Quizzes (`quizzes.ts`, `components/Quiz.tsx`, at `#tra
 the question reached is kept in `sessionStorage`. The table (`components/Stube.tsx`) is the only place that creates a game. Leaving it ends
 a running replay; coming back reads the game from the server.
 
+Table exercises (`Stube.tsx` with a source from `useGame.ts`) are the same table fed by `/api/training`. The backend
+package `training/` holds them as data (`exercises.py`) and runs them with the rules engine (`service.py`); the answer
+is that of a game plus `lesson`.
+
 ## API
 
 | Request | Result |
@@ -40,6 +44,9 @@ a running replay; coming back reads the game from the server.
 | `GET /api/games/{id}` | your current view |
 | `POST /api/games/{id}/actions` | your action, then the bots move until it is your turn |
 | `POST /api/games/{id}/rounds` | `{version}`: deals the next round |
+| `POST /api/training` | `{exercise}` (`stich`, `leger`): a new exercise |
+| `GET /api/training/{id}` | its current state |
+| `POST /api/training/{id}/actions` | a move; only the expected one goes on, any other gets Resi's explanation (422) |
 
 Game responses are `{id, version, events, view}`.
 An action is `{version, type, card?, cards?, shown?, ulti?}` with a `type` taken from `view.legal_actions`:

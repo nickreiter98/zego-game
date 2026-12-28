@@ -8,7 +8,11 @@ import { beforeDeal, fromView, Shown, step, without } from './shown';
 import { spoken } from './text';
 
 export type Activity = 'dealing' | 'moving' | 'idle';
-const GAME = 'cego.game';  // the running game survives a reload of the tab
+/** Where the table comes from. The id stored under `key` survives a reload of the tab. */
+export type Source = { key: string; url: string; body: object; deals: boolean };
+export const PLAY: Source = { key: 'cego.game', url: '/api/games', body: {}, deals: true };
+export const exerciseSource = (exercise: string): Source =>
+  ({ key: `cego.training.${exercise}`, url: '/api/training', body: { exercise }, deals: false });
 type Bubbles = Record<number, string>;
 
 /** The announcements so far, for the seats that keep their bubble during the bidding. */
@@ -17,7 +21,7 @@ const saidIn = (view: Game['view']): Bubbles => Object.fromEntries(
 );
 const spot = (name: string) => document.querySelector(`[data-spot="${name}"]`);
 
-export function useGame() {
+export function useGame(source: Source) {
   const [cards, setCards] = useState<Record<number, Card>>({});
   const [game, setGame] = useState<Game | null>(null);
   const [shown, setShown] = useState<Shown | null>(null);
@@ -143,9 +147,10 @@ export function useGame() {
   }
 
   async function create() {
-    const next = await request<Game>('/api/games', {});
-    sessionStorage.setItem(GAME, next.id);
-    await deal(next);
+    const next = await request<Game>(source.url, source.body);
+    sessionStorage.setItem(source.key, next.id);
+    if (source.deals) await deal(next);
+    else settle(next);
   }
 
   const start = () => exclusive(async () => {
@@ -153,13 +158,13 @@ export function useGame() {
     await create();
   });
 
-  /** After a reload: carry on with the stored game; an unknown one starts anew. */
+  /** On coming back or after a reload: carry on with the stored one; an unknown one starts anew. */
   const resume = () => exclusive(async () => {
     await loadCards();
-    const id = sessionStorage.getItem(GAME);
+    const id = sessionStorage.getItem(source.key);
     if (!id) return create();
     try {
-      const next = await request<Game>(`/api/games/${id}`);
+      const next = await request<Game>(`${source.url}/${id}`);
       if (next.view.result) played.current.add(`${next.id}:${next.view.round}`);
       settle(next);
     } catch (problem) {
@@ -168,9 +173,9 @@ export function useGame() {
     }
   });
 
-  /** A POST on the current game; an outdated one is reloaded before the error is shown. */
+  /** A POST on the current game or exercise; an outdated one is reloaded before the error is shown. */
   async function post(path: string, body: object) {
-    const url = `/api/games/${game!.id}`;
+    const url = `${source.url}/${game!.id}`;
     try {
       return await request<Game>(`${url}/${path}`, { version: game!.version, ...body });
     } catch (problem) {

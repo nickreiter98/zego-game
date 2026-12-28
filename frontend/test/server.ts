@@ -40,7 +40,7 @@ export function fakeServer(script: { create?: Answer[]; act?: Answer[]; read?: A
     await new Promise((done) => setTimeout(done, 5));
     if (down) throw new TypeError('Failed to fetch');
     if (url === '/api/cards') return json(200, script.cards ?? CARDS);
-    const queue = url === '/api/games' ? script.create : url.endsWith('/rounds') ? script.rounds
+    const queue = url === '/api/games' || url === '/api/training' ? script.create : url.endsWith('/rounds') ? script.rounds
       : method === 'POST' ? script.act : script.read;
     const answer = queue?.shift();
     if (!answer) throw new Error(`no answer scripted for ${method} ${url}`);
