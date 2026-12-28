@@ -1,11 +1,15 @@
 """Games, seats and storage. In memory for now: a restart loses all games."""
+import random
+import threading
 import uuid
 
-from .. import cego
-from ..bots import random_bot
+from ..bots import smart_bot
+from ..cego import match as matches
 
 HUMAN = 0
 _games: dict[str, dict] = {}
+_lock = threading.Lock()  # requests run in threads: check the version and move the game in one go
+rng = random.Random()  # deals and bot moods; tests replace it with a seeded one
 
 
 class NotFound(Exception):
@@ -16,31 +20,41 @@ class Stale(Exception):
     pass
 
 
-def _run_bots(state):
+def _run_bots(match):
     events = []
-    while state["phase"] != "done" and state["to_move"] != HUMAN:
-        action = random_bot.choose(cego.view_for(state, state["to_move"]))
-        state, new = cego.apply(state, action)
+    while match["state"]["phase"] != "done" and match["state"]["to_move"] != HUMAN:
+        action = smart_bot.choose(matches.view_for(match, match["state"]["to_move"]), rng)
+        match, new = matches.apply(match, action)
         events += new
-    return state, events
+    return match, events
 
 
 def _response(game_id, events):
     game = _games[game_id]
     return {"id": game_id, "version": game["version"], "events": events,
-            "view": cego.view_for(game["state"], HUMAN)}
+            "view": matches.view_for(game["match"], HUMAN)}
 
 
-def _find(game_id):
+def _find(game_id, version=None):
     if game_id not in _games:
         raise NotFound("Spiel nicht gefunden")
-    return _games[game_id]
+    game = _games[game_id]
+    if version is not None and version != game["version"]:
+        raise Stale("Veralteter Stand")
+    return game
+
+
+def _commit(game_id, match, events):
+    match, bot_events = _run_bots(match)
+    game = _games[game_id]
+    game.update(match=match, version=game["version"] + 1)
+    return _response(game_id, events + bot_events)
 
 
 def create():
     game_id = uuid.uuid4().hex
-    state, events = _run_bots(cego.new_game())
-    _games[game_id] = {"state": state, "version": 0}
+    match, events = _run_bots(matches.new_match(rng.getrandbits(64)))
+    _games[game_id] = {"match": match, "version": 0}
     return _response(game_id, events)
 
 
@@ -51,12 +65,15 @@ def read(game_id):
 
 def act(game_id, version, action):
     """Raises NotFound, Stale or ValueError (illegal action)."""
-    game = _find(game_id)
-    if version != game["version"]:
-        raise Stale("Veralteter Stand")
-    if game["state"]["to_move"] != HUMAN:
-        raise ValueError("Du bist nicht am Zug")
-    state, events = cego.apply(game["state"], action)
-    state, bot_events = _run_bots(state)
-    game.update(state=state, version=game["version"] + 1)
-    return _response(game_id, events + bot_events)
+    with _lock:
+        match = _find(game_id, version)["match"]
+        if match["state"]["to_move"] != HUMAN:
+            raise ValueError("Du bist nicht am Zug")
+        return _commit(game_id, *matches.apply(match, action))
+
+
+def next_round(game_id, version):
+    """Raises NotFound, Stale or ValueError (round running or game over)."""
+    with _lock:
+        match = _find(game_id, version)["match"]
+        return _commit(game_id, matches.next_round(match), [])

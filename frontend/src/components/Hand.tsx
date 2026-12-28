@@ -1,24 +1,23 @@
 // Your hand as a fan. Which cards may be clicked comes from the server.
 import { CSSProperties } from 'react';
 import type { Action, Card, View } from '../api';
+import type { Exchange } from '../exchange';
 
 type Props = {
-  cards: Record<number, Card>; hand: number[]; view: View; idle: boolean; picked: number[];
-  onPick: (picked: number[]) => void; onSend: (action: Action) => void;
+  cards: Record<number, Card>; hand: number[]; laid: number[]; view: View; idle: boolean;
+  exchange: Exchange; onSend: (action: Action) => void;
 };
 
-export default function Hand({ cards, hand, view, idle, picked, onPick, onSend }: Props) {
+export default function Hand({ cards, hand, laid, view, idle, exchange, onSend }: Props) {
   const keeping = idle && view.phase === 'keep';
+  const dims = idle && ['keep', 'discard', 'play'].includes(view.phase);
 
   function actionFor(id: number) {
     return idle ? view.legal_actions.find((a) => a.card === id) : undefined;
   }
 
   function click(id: number) {
-    if (keeping) {
-      onPick(picked.includes(id) ? picked.filter((c) => c !== id) : [...picked, id].slice(-2));
-      return;
-    }
+    if (keeping) return exchange.toggle(id);
     const action = actionFor(id);
     if (action) onSend(action);
   }
@@ -26,12 +25,15 @@ export default function Hand({ cards, hand, view, idle, picked, onPick, onSend }
   return (
     <div className={hand.length > 11 ? 'hand full' : 'hand'} data-spot="seat-0" role="group" aria-label="Deine Karten">
       {hand.map((id, i) => {
-        const usable = keeping || !!actionFor(id);
+        const chosen = keeping && exchange.laid.includes(id);
+        const usable = keeping ? exchange.usable(id) : !!actionFor(id);
+        const picked = keeping && exchange.picked.includes(id);
+        const open = chosen || laid.includes(id);
         return (
           // aria-disabled, not disabled: a disabled button would drop the keyboard focus
           <button key={id} data-spot={`card-${id}`} title={cards[id].name} onClick={() => click(id)}
-            aria-disabled={!usable} aria-pressed={keeping ? picked.includes(id) : undefined}
-            className={`card ${picked.includes(id) ? 'picked' : ''} ${idle && view.phase === 'play' && !usable ? 'blocked' : ''}`}
+            aria-disabled={!usable} aria-pressed={keeping ? picked : undefined}
+            className={`card ${picked ? 'picked' : ''} ${open ? 'laid' : ''} ${dims && !usable && !open ? 'blocked' : ''}`}
             style={{ '--d': i - (hand.length - 1) / 2 } as CSSProperties}>
             <img src={cards[id].img} alt={cards[id].name} />
           </button>

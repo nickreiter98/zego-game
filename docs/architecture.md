@@ -28,30 +28,44 @@ Each layer only uses the ones below it.
 | Request | Result |
 |---|---|
 | `GET /api/cards` | the 54 cards with image paths |
-| `POST /api/games` | new game, you are seat 0 |
+| `POST /api/games` | new game of 12 rounds, you are seat 0 |
 | `GET /api/games/{id}` | your current view |
 | `POST /api/games/{id}/actions` | your action, then the bots move until it is your turn |
+| `POST /api/games/{id}/rounds` | `{version}`: deals the next round |
 
-Game responses are `{id, version, events, view}`. An action is `{version, type, card?, cards?}` with a `type` taken from `view.legal_actions`.
-Errors: 404 unknown game, 409 outdated `version`, 422 illegal action.
+Game responses are `{id, version, events, view}`.
+An action is `{version, type, card?, cards?, shown?, ulti?}` with a `type` taken from `view.legal_actions`:
+`fort, solo, soloUlti{ulti}, gegensolo, bettel, piccolo, bettelmord, piccolomord, gut, hoeher, selbst, spielen, raeuber, behalten{cards, shown}, druecken{card}, karte{card}`.
+Errors: 404 unknown game, 409 outdated `version`, 422 illegal action (also: round still running, game over).
 
-Phases: `bid → keep → discard → play → done` (Solo goes from `bid` straight to `play`).
+Phases: `bid → keep → discard → play → done`. Solo, special games and Räuber go from `bid` straight to `play`.
+Bidding has the stages `solo → gegensolo` or `solo → sonder → steigern → ansage`.
 
-## Current state: skeleton
+The view holds only what the seat may see: its hand, hand sizes, `dealer`, `vorhand`, `bidding` (holder, level, factor, announcements),
+`contract`, `shown` (cards laid open and still in the hand), `laid_open` (also those already played), `open_hand`, `trick`, `last_trick`, `tricks_won`, `result`
+(per kind of contract, always with `payments` per seat), `round`, `totals`, `history` and `game_over`.
 
-The rules are binding in [regeln-simonswald.md](regeln-simonswald.md). The engine covers only a part of them:
+## Engine
 
-- Works: dealing, "Fort" or "Solo" (if all pass, seat 0 plays Cego), the Cego exchange, following suit, tricks, card points (40 to win).
-- Missing: Gegensolo, Ulti, special games, bidding up, Räuber, open cards, payouts, changing the dealer.
-- Bots play random legal cards and mostly pass.
+| Module in `cego/` | Content |
+|---|---|
+| `rules.py` | ladder, special games, values |
+| `bidding.py`, `exchange.py`, `play.py`, `scoring.py` | one part of a round each |
+| `game.py`, `views.py` | the round as a state machine, and what a seat sees |
+| `match.py` | 12 rounds, the dealer moving on, totals and history |
 
-A full JavaScript engine of the rulebook is on the branch `cego-engine` (not on `main`). It is the reference for porting the rest to `backend/app/cego/`.
+`bots/smart_bot.py` decides from a view alone; `random_bot.py` is the yardstick in its test.
+
+## Current state
+
+The complete rules of [regeln-simonswald.md](regeln-simonswald.md), including its marked assumptions, are playable against three computer players.
+Games live in memory: a server restart loses them. The browser keeps the game id for the tab, so a reload resumes.
+Not built: penalties for violations, taking back the Halbe card, browsing old tricks beyond the last one.
 
 ## Next steps
 
-1. Port the complete rules and their tests.
-2. Better bots.
-3. Play with friends: WebSocket push, lobby, invite link, seat tokens.
-4. A database behind `games/`.
+1. Stronger bots (they remember no played cards).
+2. Play with friends: WebSocket push, lobby, invite link, seat tokens.
+3. A database behind `games/`.
 
-None of steps 2–4 should need changes to the rules engine.
+None of these should need changes to the rules engine.

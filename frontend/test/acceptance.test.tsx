@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import App from '../src/App';
 import type { GameEvent } from '../src/api';
-import { fakeServer, game, playing, range, view } from './server';
+import { contract, fakeServer, game, playing, range, view } from './server';
 
 const card = (id: number) => screen.getByRole('button', { name: `Karte ${id}` });
 const hand = () => within(screen.getByRole('group', { name: 'Deine Karten' })).queryAllByRole('button');
@@ -58,15 +58,15 @@ describe('movement', () => {
 
 const cegoEvents = [ev('fort', 0), ev('fort', 1), ev('fort', 2), ev('fort', 3), ev('contract', 0, { name: 'Cego' })];
 const keepView = view({
-  phase: 'keep', declarer: 0, contract: 'Cego',
-  legal_actions: [{ type: 'behalten', cards: [1, 2] }],
+  phase: 'keep', declarer: 0, contract: contract('Cego', 0),
+  legal_actions: range(1, 11).flatMap((a) => range(a + 1, 11).map((b) => ({ type: 'behalten', cards: [a, b], shown: [] }))),
 });
 
 describe('3. Cego', () => {
   it('takes the Leger, discards one card and starts play', async () => {
     const twelve = [1, 2, ...range(20, 29)];
     const discard = view({
-      phase: 'discard', declarer: 0, contract: 'Cego', hand: twelve, leger_size: 0,
+      phase: 'discard', declarer: 0, contract: contract('Cego', 0), hand: twelve, leger_size: 0,
       legal_actions: twelve.map((c) => ({ type: 'druecken', card: c })),
     });
     const server = fakeServer({
@@ -97,7 +97,7 @@ describe('3. Cego', () => {
     expect(hand()).toHaveLength(11);
     expect(server.actions().map((r) => r.body)).toEqual([
       { version: 0, type: 'fort' },
-      { version: 1, type: 'behalten', cards: [1, 2] },
+      { version: 1, type: 'behalten', cards: [1, 2], shown: [] },
       { version: 2, type: 'druecken', card: 1 },
     ]);
   });
@@ -131,7 +131,7 @@ describe('5. a bot\'s Solo', () => {
       ev('karte', 2, { card: 40 }), ev('karte', 3, { card: 41 }),
     ];
     const after = playing([1], {
-      declarer: 2, contract: 'Solo', leger_size: 10, hand_sizes: [11, 11, 10, 10],
+      declarer: 2, contract: contract('Solo', 2, { id: 'solo', kind: 'solo', factor: null }), leger_size: 10, hand_sizes: [11, 11, 10, 10],
       trick: [{ seat: 2, card: 40 }, { seat: 3, card: 41 }],
     });
     fakeServer({ create: [game(view())], act: [game(after, events, 1)] });
@@ -200,71 +200,6 @@ describe('8. trick', () => {
     await waitFor(() => expect(trick()).toBe(0));
     await waitFor(() => expect(tally('Du')).toBe('|'));
     expect(tally('Resi')).toBe('–');
-  });
-});
-
-const ending = (declarer: number, points: number, won: boolean) => game(view({
-  phase: 'done', declarer, contract: declarer ? 'Solo' : 'Cego', hand: [], hand_sizes: [0, 0, 0, 0],
-  leger_size: 0, legal_actions: [], result: { points, won },
-}), [], 1);
-
-async function finish(declarer: number, points: number, won: boolean) {
-  fakeServer({ create: [game(playing([1])), game(view(), [], 0, 'g2')], act: [ending(declarer, points, won)] });
-  const user = userEvent.setup();
-  render(<App />);
-  await until('Du bist am Zug.');
-  await user.click(card(1));
-  return { user, plaque: within(await screen.findByRole('dialog')) };
-}
-
-describe('9. result', () => {
-  it('counts your own win', async () => {
-    const { plaque } = await finish(0, 44, true);
-    expect(plaque.getByRole('heading', { name: 'Gewonnen!' })).toBeTruthy();
-    expect(plaque.getByText('Du hast 44 von 79 Punkten.')).toBeTruthy();
-    expect(screen.getByText('Du: 1 gewonnen · 0 verloren')).toBeTruthy();
-  });
-
-  it('counts a bot\'s loss as your win', async () => {
-    const { plaque } = await finish(1, 30, false);
-    expect(plaque.getByRole('heading', { name: 'Gewonnen!' })).toBeTruthy();
-    expect(plaque.getByText('Resi hat 30 von 79 Punkten.')).toBeTruthy();
-    expect(screen.getByText('Du: 1 gewonnen · 0 verloren')).toBeTruthy();
-  });
-
-  it('counts a bot\'s win as your loss', async () => {
-    const { plaque } = await finish(3, 50, true);
-    expect(plaque.getByRole('heading', { name: 'Verloren' })).toBeTruthy();
-    expect(screen.getByText('Du: 0 gewonnen · 1 verloren')).toBeTruthy();
-  });
-
-  it('can be closed to look at the table, and keeps the record for the next round', async () => {
-    const { user } = await finish(0, 44, true);
-    await user.click(button('Tisch ansehen'));
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(document.activeElement).toBe(button('Neue Runde'));
-    await user.click(button('Neue Runde'));
-    await until('Deine Ansage:');
-    expect(screen.getByText('Du: 1 gewonnen · 0 verloren')).toBeTruthy();
-  });
-
-  it('keeps the focus inside the plaque when its text is clicked', async () => {
-    const { user, plaque } = await finish(0, 44, true);
-    await waitFor(() => expect(document.activeElement).toBe(button('Neue Runde')));
-    await user.click(plaque.getByText('Du hast 44 von 79 Punkten.'));
-    expect(document.activeElement).toBe(button('Neue Runde'));
-  });
-
-  it('keeps the focus inside the plaque', async () => {
-    const { user } = await finish(0, 44, true);
-    const [again, look] = [button('Neue Runde'), button('Tisch ansehen')];
-    await waitFor(() => expect(document.activeElement).toBe(again));
-    await user.tab();
-    expect(document.activeElement).toBe(look);
-    await user.tab();
-    expect(document.activeElement).toBe(again);
-    await user.tab({ shift: true });
-    expect(document.activeElement).toBe(look);
   });
 });
 
@@ -342,6 +277,7 @@ describe('13. mute', () => {
     });
     const open = async () => {
       vi.resetModules(); // a reload reads the stored setting again
+      sessionStorage.clear(); // and starts a new game here
       const Fresh = (await import('../src/App')).default;
       fakeServer({ create: [game(view())], act: [game(keepView, cegoEvents, 1)] });
       return render(<Fresh />);

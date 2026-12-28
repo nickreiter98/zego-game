@@ -5,29 +5,32 @@ import { Action, ApiError, Card, Game, GameEvent, request } from './api';
 import { fly, reducedMotion, wait } from './fx/flight';
 import { cuckoo, fanfare, knock, snap } from './fx/sound';
 import { beforeDeal, fromView, Shown, step, without } from './shown';
+import { spoken } from './text';
 
 export type Activity = 'dealing' | 'moving' | 'idle';
-export type Score = { won: number; lost: number };
+const GAME = 'cego.game';  // the running game survives a reload of the tab
+type Bubbles = Record<number, string>;
 
-const SAY: Record<string, string> = { fort: 'Fort!', solo: 'Solo!' };
-const RECORD = 'cego.record';
+/** The announcements so far, for the seats that keep their bubble during the bidding. */
+const saidIn = (view: Game['view']): Bubbles => Object.fromEntries(
+  Object.entries(view.bidding?.said ?? {}).map(([seat, event]) => [seat, spoken(event)]).filter(([, text]) => text),
+);
 const spot = (name: string) => document.querySelector(`[data-spot="${name}"]`);
 
 export function useGame() {
   const [cards, setCards] = useState<Record<number, Card>>({});
   const [game, setGame] = useState<Game | null>(null);
   const [shown, setShown] = useState<Shown | null>(null);
-  const [bubbles, setBubbles] = useState<Record<number, string>>({});
+  const [bubbles, setBubbles] = useState<Bubbles>({});
   const [activity, setActivity] = useState<Activity>('moving');
   const [error, setError] = useState('');
-  const [round, setRound] = useState(0);
-  const [record, setRecord] = useState<Score>(() => JSON.parse(sessionStorage.getItem(RECORD) ?? '{"won":0,"lost":0}'));
+  const [deals, setDeals] = useState(0);
 
   // Refs: a replay and a second click both need the current value, not that of the last render.
   const running = useRef(false);
   const faces = useRef<Record<number, Card>>({});
   const table = useRef<Shown | null>(null);
-  const counted = useRef(new Set<string>());
+  const played = useRef(new Set<string>());
 
   function put(next: Shown) {
     table.current = next;
@@ -35,10 +38,10 @@ export function useGame() {
   }
 
   async function say(seat: number, text: string) {
+    if (!text) return;
     knock();
-    setBubbles({ [seat]: text });
+    setBubbles((old) => ({ ...old, [seat]: text }));
     await wait(650);
-    setBubbles({});
   }
 
   async function replay(events: GameEvent[]) {
@@ -68,27 +71,24 @@ export function useGame() {
           await Promise.all([0, 1, 2, 3, 4].map((i) => fly(null, spot('leger'), spot(`seat-${seat}`), { delay: i * 70 })));
         } else if (type === 'contract') {
           await say(seat, event.name === 'Solo' ? 'Ich spiel’s!' : `${event.name}!`);
+          setBubbles({});
         } else {
-          await say(seat, SAY[type] ?? type);
+          await say(seat, spoken(event));
         }
       }
     }
   }
 
-  /** Snaps the table to the server's view and counts a finished game once. */
+  /** Snaps the table to the server's view and celebrates a finished round once. */
   function settle(next: Game) {
     put(fromView(next.view));
     setGame(next);
-    const { result, declarer } = next.view;
-    if (!result || counted.current.has(next.id)) return;
-    counted.current.add(next.id);
-    const won = (declarer === 0) === result.won;
-    setRecord((old) => {
-      const score = won ? { ...old, won: old.won + 1 } : { ...old, lost: old.lost + 1 };
-      sessionStorage.setItem(RECORD, JSON.stringify(score));
-      return score;
-    });
-    fanfare(won);
+    setBubbles(saidIn(next.view));
+    const { result, round, totals, game_over } = next.view;
+    const key = `${next.id}:${round}`;
+    if (!result || played.current.has(key)) return;
+    played.current.add(key);
+    fanfare(game_over ? totals[0] === Math.max(...totals) : result.payments[0] > 0);
   }
 
   /** One request at a time: whatever is clicked meanwhile is ignored. */
@@ -108,9 +108,10 @@ export function useGame() {
 
   async function deal(next: Game) {
     setActivity('dealing');
+    setBubbles({});
     put(beforeDeal(next.view));
     flushSync(() => setGame(next));  // on page load there is no table until now, and the flights need one
-    setRound((n) => n + 1);
+    setDeals((n) => n + 1);
     cuckoo();
     if (!reducedMotion()) {
       const flights = [];
@@ -120,32 +121,60 @@ export function useGame() {
       }
       await Promise.all(flights);
     }
-    put({ ...table.current!, hand: next.view.hand, sizes: next.view.hand_sizes });
+    put({ ...table.current!, hand: next.view.hand, sizes: [11, 11, 11, 11] });
     await wait(500);
     setActivity('moving');
     await replay(next.events);
     settle(next);
   }
 
+  async function loadCards() {
+    if (Object.keys(faces.current).length) return;
+    const list = await request<Card[]>('/api/cards');
+    faces.current = Object.fromEntries(list.map((c) => [c.id, c]));
+    setCards(faces.current);
+  }
+
+  async function create() {
+    const next = await request<Game>('/api/games', {});
+    sessionStorage.setItem(GAME, next.id);
+    await deal(next);
+  }
+
   const start = () => exclusive(async () => {
-    if (!Object.keys(faces.current).length) {
-      const list = await request<Card[]>('/api/cards');
-      faces.current = Object.fromEntries(list.map((c) => [c.id, c]));
-      setCards(faces.current);
-    }
-    await deal(await request<Game>('/api/games', {}));
+    await loadCards();
+    await create();
   });
 
-  const send = (action: Action) => exclusive(async () => {
-    const url = `/api/games/${game!.id}`;
-    let next: Game;
+  /** After a reload: carry on with the stored game; an unknown one starts anew. */
+  const resume = () => exclusive(async () => {
+    await loadCards();
+    const id = sessionStorage.getItem(GAME);
+    if (!id) return create();
     try {
-      next = await request<Game>(`${url}/actions`, { version: game!.version, ...action });
+      const next = await request<Game>(`/api/games/${id}`);
+      if (next.view.result) played.current.add(`${next.id}:${next.view.round}`);
+      settle(next);
+    } catch (problem) {
+      if (!(problem instanceof ApiError) || problem.status !== 404) throw problem;
+      await create();
+    }
+  });
+
+  /** A POST on the current game; an outdated one is reloaded before the error is shown. */
+  async function post(path: string, body: object) {
+    const url = `/api/games/${game!.id}`;
+    try {
+      return await request<Game>(`${url}/${path}`, { version: game!.version, ...body });
     } catch (problem) {
       if (!(problem instanceof ApiError) || problem.status !== 409) throw problem;
       settle(await request<Game>(url));
       throw problem;  // the table is current again, the message stays
     }
+  }
+
+  const send = (action: Action) => exclusive(async () => {
+    const next = await post('actions', action);
     // No event tells us about our own discard.
     if (action.type === 'druecken') {
       put(without(table.current!, action.card!));
@@ -155,12 +184,14 @@ export function useGame() {
     settle(next);
   });
 
+  const nextRound = () => exclusive(async () => deal(await post('rounds', {})));
+
   const started = useRef(false);
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    void start();
+    void resume();
   }, []);
 
-  return { cards, game, shown, bubbles, activity, error, round, record, start, send };
+  return { cards, game, shown, bubbles, activity, error, deals, start, resume, send, nextRound };
 }
