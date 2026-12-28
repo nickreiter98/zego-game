@@ -47,7 +47,7 @@ export function useGame() {
       const now = table.current!;
       if (type === 'karte') {
         const from = (seat === 0 && spot(`card-${event.card}`)) || spot(`seat-${seat}`);
-        const flight = fly(faces.current[event.card!].img, from, spot(`trick-${seat}`), { turn: seat * 3 - 4 });
+        const flight = fly(faces.current[event.card!].img, from, spot(`trick-${seat}`));
         // The card leaves its owner now and lands in the trick when the flight ends.
         const after = step(now, event);
         put({ ...after, table: now.table });
