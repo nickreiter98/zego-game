@@ -1,8 +1,5 @@
-"""A bot chooses from its own view, like a human would."""
-import random
+"""Plays any legal action. The yardstick for the real bot."""
 
 
-def choose(view):
-    if view["phase"] == "bid" and random.random() < 0.9:
-        return {"type": "fort"}
-    return random.choice(view["legal_actions"])
+def choose(view, rng):
+    return rng.choice(view["legal_actions"])

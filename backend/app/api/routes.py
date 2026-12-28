@@ -13,6 +13,12 @@ class Action(BaseModel):
     type: str
     card: int | None = None
     cards: list[int] | None = None
+    shown: list[int] | None = None
+    ulti: int | None = None
+
+
+class Version(BaseModel):
+    version: int
 
 
 def _call(function, *args):
@@ -44,3 +50,8 @@ def read(game_id: str):
 @router.post("/games/{game_id}/actions")
 def act(game_id: str, action: Action):
     return _call(service.act, game_id, action.version, action.model_dump(exclude={"version"}, exclude_none=True))
+
+
+@router.post("/games/{game_id}/rounds")
+def next_round(game_id: str, body: Version):
+    return _call(service.next_round, game_id, body.version)
