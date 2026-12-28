@@ -51,7 +51,7 @@ Backend (given / when / then):
 13. After a round, "rounds" deals the next one with the dealer moved on; totals carry over and sum to 0. Before the round ends → 422.
 14. After round 12 `game_over` is true and another round → 422.
 15. Edge cases: stale version → 409; illegal action → 422 and state unchanged; view leaks nothing hidden in any phase.
-16. Simulation: at least 200 full 12-round games with bots in all seats finish without error, and every contract kind occurs.
+16. Simulation: at least 200 full 12-round games finish without error with the real bots in all seats. Every contract kind also occurs and scores correctly in a simulation with random bidding (test-only). The real bots never bid recklessly just to create variety.
 17. Bot quality: over a seeded set of rounds, the new bots clearly outscore random-move bots, and they sometimes raise, call Solo and pass.
 
 Frontend (vitest):

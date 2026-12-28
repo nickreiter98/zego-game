@@ -1,6 +1,6 @@
 # complete-rules: status
 
-- Phase: 4 (implement)
+- Phase: 5 (test)
 - Task type: backend and UI
 - Base commit: d59bc68 (origin/main)
 - Branch: feat/complete-rules
