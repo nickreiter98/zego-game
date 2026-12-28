@@ -1,5 +1,6 @@
 """Games, seats and storage. In memory for now: a restart loses all games."""
 import random
+import threading
 import uuid
 
 from ..bots import smart_bot
@@ -7,6 +8,7 @@ from ..cego import match as matches
 
 HUMAN = 0
 _games: dict[str, dict] = {}
+_lock = threading.Lock()  # requests run in threads: check the version and move the game in one go
 rng = random.Random()  # deals and bot moods; tests replace it with a seeded one
 
 
@@ -63,13 +65,15 @@ def read(game_id):
 
 def act(game_id, version, action):
     """Raises NotFound, Stale or ValueError (illegal action)."""
-    match = _find(game_id, version)["match"]
-    if match["state"]["to_move"] != HUMAN:
-        raise ValueError("Du bist nicht am Zug")
-    return _commit(game_id, *matches.apply(match, action))
+    with _lock:
+        match = _find(game_id, version)["match"]
+        if match["state"]["to_move"] != HUMAN:
+            raise ValueError("Du bist nicht am Zug")
+        return _commit(game_id, *matches.apply(match, action))
 
 
 def next_round(game_id, version):
     """Raises NotFound, Stale or ValueError (round running or game over)."""
-    match = _find(game_id, version)["match"]
-    return _commit(game_id, matches.next_round(match), [])
+    with _lock:
+        match = _find(game_id, version)["match"]
+        return _commit(game_id, matches.next_round(match), [])

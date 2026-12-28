@@ -1,12 +1,7 @@
 """A sensible player. It decides from its own view only, like a human would."""
-import random
-
 from ..cego.cards import CARDS
 from ..cego.play import trick_winner
 from ..cego.rules import LADDER, SPECIAL
-
-BOLD = 0.02    # now and then a bot ventures a game its hand does not justify
-DARING = 0.06  # share of hands with which a bot bids up to the top
 
 
 def _trump(card):
@@ -48,16 +43,9 @@ def _solo_value(hand):
 
 def _willing_level(hand):
     """The highest ladder step worth bidding. Higher steps throw away more of the hand and lose a lot,
-    so a bot raises only when it has little to lose, and very rarely gets carried away."""
+    so a bot raises only to eine Halbe and only with a top trump."""
     trumps = sorted((_trump(c) for c in hand), reverse=True)
-    mood = random.Random(str(sorted(hand))).random()  # the same hand is always in the same mood
-    if mood < DARING:
-        return len(LADDER) - 1
-    if trumps[1] >= 19:
-        return 1
-    if trumps[0] >= 19 and trumps[1] < 15:
-        return 2 if mood > 0.8 else 1 if mood > 0.4 else 0
-    return 0
+    return 1 if trumps[1] >= 19 or trumps[0] >= 19 and trumps[1] < 15 else 0
 
 
 def _danger(hand):
@@ -72,7 +60,7 @@ def _bid(view, rng):
     match bidding["stage"]:
         case "solo":
             value, trumps = _solo_value(hand), sum(_trump(c) > 0 for c in hand)
-            if ultis and (trumps >= 7 and value >= 11 or rng.random() < BOLD / 5):
+            if ultis and trumps >= 7 and value >= 11:
                 return ultis[0]
             if "solo" in allowed and value >= 10.5:
                 return allowed["solo"]
@@ -86,8 +74,6 @@ def _bid(view, rng):
             for kind, limit, most in limits:
                 if kind in allowed and danger <= limit and trumps <= most:
                     return allowed[kind]
-            if rng.random() < BOLD / 4:
-                return rng.choice(view["legal_actions"])
         case "steigern" | "ansage":
             willing = _willing_level(hand)
             level = next((i for i, s in enumerate(LADDER) if s["name"] == bidding["name"]), 0)
@@ -162,7 +148,7 @@ def _play(view):
             leere = [c for c in cards if not _trump(c) and _points(c) < 1]
             best = kings[0] if kings else min(leere or cards, key=low)
     else:
-        winner = trick_winner(trick, _shown(view))
+        winner = trick_winner(trick, _dead(view))
         partner = seat != declarer and winner != declarer
         winning = [c for c in cards if _wins(view, c)]
         last = len(trick) == 3
@@ -179,8 +165,9 @@ def _play(view):
     return {"type": "karte", "card": best}
 
 
-def _shown(view):
-    return set(view["shown"])
+def _dead(view):
+    """Cards laid open never win, also once they are in the trick."""
+    return set(view["laid_open"])
 
 
 def _wins(view, card):
@@ -188,7 +175,7 @@ def _wins(view, card):
     plays = view["trick"] + [{"seat": view["seat"], "card": card}]
     if len(plays) == 1:
         return True
-    return trick_winner(plays, _shown(view)) == view["seat"]
+    return trick_winner(plays, _dead(view)) == view["seat"]
 
 
 def _avoid(view, cards):
@@ -217,7 +204,7 @@ def _against_beggar(view, cards):
     if not trick:
         return min(cards, key=_strength)
     if any(p["seat"] == declarer for p in trick):
-        if trick_winner(trick, _shown(view)) == declarer:
+        if trick_winner(trick, _dead(view)) == declarer:
             losing = [c for c in cards if not _wins(view, c)]
             return max(losing or cards, key=_strength) if losing else min(cards, key=_strength)
         return max(cards, key=_strength)

@@ -37,8 +37,8 @@ def trick_winner(plays, shown=()):
         return card["strength"] if card["suit"] == led else 0
 
     best = max(plays, key=rank)
-    # If no card can win, the trick goes to the next player after the leader.
-    return best["seat"] if rank(best) else plays[1]["seat"]
+    # If no card can win, the trick goes to the next player after the leader (if one has played yet).
+    return best["seat"] if rank(best) or len(plays) == 1 else plays[1]["seat"]
 
 
 def _height(trick):

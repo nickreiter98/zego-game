@@ -42,6 +42,7 @@ def view_for(state, seat):
         "contract": dict(contract) if contract else None,
         "declarer": contract["declarer"] if contract else None,
         "shown": [c for c in state["shown"] if c in state["hands"][contract["declarer"]]] if contract else [],
+        "laid_open": list(state["shown"]),  # also those already played: they never win
         "open_hand": None if owner is None else {"seat": owner, "cards": list(state["hands"][owner])},
         "trick": list(state["trick"]),
         "last_trick": state["tricks"][-1] if state["tricks"] else None,

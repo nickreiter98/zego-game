@@ -423,7 +423,7 @@ KINDS = {"solo", "soloUlti", "gegensolo", "bettel", "piccolo", "bettelmord", "pi
 
 
 def test_16_simulation():
-    rng, seen = random.Random(16), set()
+    rng = random.Random(16)
     for seed in range(200):
         match = matches.new_match(seed)
         while True:
@@ -436,14 +436,99 @@ def test_16_simulation():
             state = match["state"]
             cards = state["pile"] + state["leger"] + [p["card"] for t in state["tricks"] for p in t["cards"]]
             assert sorted(cards) == list(range(1, 55))
-            seen.add(state["contract"]["id"])
-            if state["contract"]["gegensolo"]:
-                seen.add("gegensolo")
             if match["round"] == 12:
                 break
             match = matches.next_round(match)
         assert sum(match["totals"]) == 0 and len(match["history"]) == 12
         assert matches.view_for(match, 0)["game_over"]
+
+
+def random_bidder(view, rng, eagerness):
+    """Test-only: bids at random, `eagerness` being how readily it raises; then plays like a bot."""
+    if view["phase"] != "bid":
+        return smart_bot.choose(view, rng)
+    actions = view["legal_actions"]
+    raising = [a for a in actions if a["type"] in ("hoeher", "selbst")]
+    if raising and rng.random() < eagerness:
+        return raising[0]
+    passing = [a for a in actions if a["type"] == "fort"]
+    if passing and rng.random() < 0.8:
+        return passing[0]
+    return rng.choice(actions)
+
+
+def expected_payments(state):
+    """The settlement written again from the rulebook, independent of cego/scoring.py."""
+    contract, tricks, declarer = state["contract"], state["tricks"], state["contract"]["declarer"]
+    value = {"Hanor": 4.5, "Dame": 3.5, "Ritter": 2.5, "Bue": 1.5, "Gstiess": 4.5, "Mund": 4.5, "Geiss": 4.5}
+
+    def total(cards):
+        return sum(value.get(cego.CARDS[c]["name"].split("-")[-1], 0.5) for c in cards)
+
+    taken = [[p["card"] for t in tricks if t["winner"] == s for p in t["cards"]] for s in range(4)]
+    own = sum(t["winner"] == declarer for t in tricks)
+    per_opponent = lambda amount: [3 * amount if s == declarer else -amount for s in range(4)]
+    if contract["kind"] == "raeuber":
+        points = [total(cards) for cards in taken]
+        worth = 60 if not all(taken) else 30
+        losers = [s for s in range(4) if points[s] == max(points)]
+        if declarer in losers:
+            losers, worth = [declarer], worth * 2
+        return [-worth * (4 - len(losers)) if s in losers else worth * len(losers) for s in range(4)]
+    if contract["kind"] == "special":
+        fixed, needed = {"bettel": (30, 0), "piccolo": (40, 1), "bettelmord": (60, 0),
+                         "piccolomord": (80, 1)}[contract["id"]]
+        return per_opponent(fixed if own == needed else -fixed)
+    aside = state["pile"] if contract["kind"] == "leger" else state["leger"] if own else []
+    points = total(taken[declarer] + aside)
+    assert points == int(points)
+    won = own == 11 or own > 0 and points >= 40
+    loser = 79 - points if won else points
+    steps = 8 if own in (0, 11) else next(f for f, low in enumerate([35, 30, 25, 20, 15, 10, 0], 1) if loser >= low)
+    if contract["kind"] == "solo":
+        factor = 2 if won else 1
+    else:
+        factor = LADDER.index(contract["id"]) + 1 + contract["gegensolo"]
+    game = -(-steps * 5 * factor // 10) * 10 * (1 if won else -1)
+    if contract["ulti"]:
+        made = tricks[-1]["winner"] == declarer and any(
+            p["seat"] == declarer and p["card"] == IDS["Geiss"] + contract["ulti"] - 1 for p in tricks[-1]["cards"])
+        game += {1: 50, 2: 30, 3: 20}[contract["ulti"]] * (1 if made else -1)
+    return per_opponent(game)
+
+
+def assert_card_rules(state, card):
+    """Following suit, trumping and the held-back Ulti card, written again from the rulebook."""
+    seat, contract, hand = state["to_move"], state["contract"], state["hands"][state["to_move"]]
+    suit = lambda c: cego.CARDS[c]["suit"]
+    if state["trick"]:
+        led = suit(state["trick"][0]["card"])
+        allowed = ([c for c in hand if suit(c) == led] or [c for c in hand if suit(c) == "trumpf"] or hand)
+    else:
+        laid = [c for c in state["shown"] if c in hand and seat == contract["declarer"]]
+        allowed = laid or hand
+    if contract["ulti"] and seat == contract["declarer"] and len(allowed) > 1:
+        allowed = [c for c in allowed if c != IDS["Geiss"] + contract["ulti"] - 1]
+    assert sorted(a["card"] for a in cego.legal_actions(state)) == sorted(allowed)
+    assert card in allowed
+
+
+def test_16_random_bidding_covers_and_scores_every_kind():
+    rng, seen = random.Random(1616), set()
+    for seed in range(3000):
+        state = cego.new_game(seed, dealer=seed % 4)
+        eagerness = (0, 0.5, 0.9)[seed % 3]  # from never raising to the top of the ladder
+        while state["phase"] != "done":
+            action = random_bidder(cego.view_for(state, state["to_move"]), rng, eagerness)
+            if state["phase"] == "play":
+                assert_card_rules(state, action["card"])
+            state, _ = cego.apply(state, action)
+        cards = state["pile"] + state["leger"] + [p["card"] for t in state["tricks"] for p in t["cards"]]
+        assert sorted(cards) == list(range(1, 55))
+        assert state["result"]["payments"] == expected_payments(state), (seed, state["contract"])
+        seen.add(state["contract"]["id"])
+        if state["contract"]["gegensolo"]:
+            seen.add("gegensolo")
     assert seen == KINDS
 
 
