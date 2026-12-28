@@ -24,6 +24,19 @@ npm install
 npm run dev        # http://localhost:5173
 ```
 
+## Deployment (Docker)
+
+On the server (Docker with Compose, ports 80 and 443 open):
+
+1. Create a DNS A record, e.g. `cego.nick-reiter-consulting.de`, pointing to the server.
+2. Clone the repository and copy `.env.example` to `.env`. Set `DOMAIN`; empty or `:80` means HTTP only. `HTTP_PORT` and `HTTPS_PORT` are optional.
+3. `docker compose up -d --build`
+
+Caddy gets and renews the certificate itself. Update with `git pull && docker compose up -d --build`.
+Games live in memory: a restart ends running games. There is no login.
+
+Locally the same command serves the game at http://localhost (with Colima: `colima start` first).
+
 ## Training
 
 The app opens on a start page: **Training** (`#training/N`, a textbook of 12 chapters) or **Spielen** (`#spielen`).
@@ -31,11 +44,13 @@ At the table, **Spielformen** lists all games at a glance. Two chapters have a q
 
 ## Test
 
-After the setup above, one command runs all tests (backend and frontend), the type check and the build:
+After the setup above and with Docker running, one command runs all tests (backend, frontend, type check, build and the containers):
 
 ```sh
-./test.sh
+./test.sh && ./test_docker.sh
 ```
+
+Without Docker, `./test.sh` alone runs everything but the containers. If ports 80/443 are taken: `HTTP_PORT=8080 HTTPS_PORT=8443 ./test_docker.sh` (the prefix applies to the second script only).
 
 The phone layout needs a real browser and is checked separately, with the dev server running:
 
