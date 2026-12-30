@@ -3,13 +3,13 @@ import { ReactNode, useEffect } from 'react';
 import { CHAPTERS } from '../chapters';
 import Resi from './Resi';
 
-type Props = { chapter: number; done: number[]; nav: ReactNode; onRead: () => void;
+type Props = { chapter: number; nav: ReactNode;
   exercise?: ReactNode;  // shown instead of the text, at #training/N/uebung
   practise?: boolean;  // there is an exercise to link to
-  free?: boolean;  // the free round is open
+  free?: boolean;  // there is a free round to link to
 };
 
-export default function Lesson({ chapter, done, nav, onRead, exercise, practise, free }: Props) {
+export default function Lesson({ chapter, nav, exercise, practise, free }: Props) {
   const { part, title, say, body } = CHAPTERS[chapter];
   const next = CHAPTERS[chapter + 1];
   useEffect(() => { window.scrollTo?.(0, 0); }, [chapter, !exercise]);
@@ -27,7 +27,7 @@ export default function Lesson({ chapter, done, nav, onRead, exercise, practise,
                 {CHAPTERS.map((c, i) => c.part === name && (
                   <li key={c.title}>
                     <a href={`#training/${i}`} aria-current={i === chapter ? 'step' : undefined}>
-                      <i className={done.includes(i) ? 'done' : ''}>{done.includes(i) ? '✓' : i + 1}</i>{c.title}
+                      <i>{i + 1}</i>{c.title}
                     </a>
                   </li>
                 ))}
@@ -47,7 +47,7 @@ export default function Lesson({ chapter, done, nav, onRead, exercise, practise,
           {free && !exercise && <a className="next practise" href={`#training/${chapter}/frei`}>Freie Runde</a>}
           {practise && !exercise &&
             <a className="next practise" href={`#training/${chapter}/uebung`}>Jetzt selbst probieren</a>}
-          <a className="next" href={next ? `#training/${chapter + 1}` : '#spielen'} onClick={onRead}>
+          <a className="next" href={next ? `#training/${chapter + 1}` : '#spielen'}>
             {next ? `Weiter: ${next.title} →` : 'Ab an den Tisch!'}
           </a>
         </footer>

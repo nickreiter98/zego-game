@@ -41,9 +41,10 @@ lernen: lesen, üben, eine erste Runde mit Hilfe spielen und jederzeit zum Spiel
   `figures.tsx`, `Forms.tsx`, CSS). Die Logik wird sauber neu gebaut.
 - Überall „Trumpf/Trümpfe“. `Truck…`, `Pig`, `Hanor` sind nur Kennungen und nie sichtbar.
 - In geführten Übungen gelten nur die erwarteten Züge. Sonst erklärt Resi warum, der Stand bleibt.
-- Haken: Lesekapitel bei „Weiter“, Übungskapitel erst, wenn die Übung geschafft ist.
+- Keine Haken: Gelesene Kapitel und geschaffte Übungen werden weder markiert noch gespeichert. Die freie
+  Runde ist in Kapitel 12 immer erreichbar.
 - Partie, jede Übung und die freie Runde haben eigene Stände und überstehen Wechsel und Neuladen
-  (`sessionStorage`). Haken liegen in `localStorage`. Ein Neustart des Servers verwirft Stände; dann beginnt
+  (`sessionStorage`). Ein Neustart des Servers verwirft Stände; dann beginnt
   die Übung neu.
 - Den Tipp gibt es nur in der freien Runde, nicht unter „Spielen“.
 
@@ -54,15 +55,15 @@ lernen: lesen, üben, eine erste Runde mit Hilfe spielen und jederzeit zum Spiel
 | 2 | Laufende Partie / zu Training und zurück / dieselbe Partie im selben Stand. Auch nach Neuladen. |
 | 3 | Kartenflug läuft / Umschalter gedrückt / kein Fehler; beim Zurückkehren zeigt der Tisch den Serverstand. |
 | 4 | Training / Kapitel im Verzeichnis wählen / jedes der 12 ist sofort lesbar, „Zurück“ und „Weiter“ führen durch. Unbekannte Nummer: zuletzt gelesenes Kapitel. |
-| 5 | Kapitel gelesen / „Weiter“ / Haken, der Neuladen übersteht. Bei Übungskapiteln setzt „Weiter“ keinen. |
+| 5 | Kapitel gelesen / „Weiter“ / kein Haken, im Verzeichnis bleiben die Nummern, nichts wird gespeichert. |
 | 6 | Spieltisch / „Spielformen“ / 15 Spielformen in drei Gruppen, einzeln aufklappbar, per Tastatur bedienbar; Escape schließt, die Partie bleibt. |
 | 7 | Beliebige Ansicht mit Karten / Kartennamen lesen / „Trumpf 7“, „Pik König“; nie „Truck“, „Pig“, „Hanor“. |
-| 8 | Quiz Kartenhöhe / richtige bzw. falsche Karte / weiter mit Erklärung bzw. Erklärung und nochmal. Nach Frage 5 Haken. |
+| 8 | Quiz Kartenhöhe / richtige bzw. falsche Karte / weiter mit Erklärung bzw. Erklärung und nochmal. |
 | 9 | Quiz Zählen / drei Stiche (9, 6, 5 Punkte), je drei Vorschläge / wie bei 8. |
 | 10 | Übung Stich / drei Stiche nacheinander (Storyline Kapitel 2) / nur erlaubte Karten zählen; beim dritten gelten Trumpf 2 und Trumpf 19. |
-| 11 | Übung Leger / Trumpf 20 und 14 behalten, Herz Dame drücken / geschafft, Haken, „Weiter“. |
+| 11 | Übung Leger / Trumpf 20 und 14 behalten, Herz Dame drücken / geschafft, „Weiter“. |
 | 12 | Übung Leger / jede andere Wahl / Resis passende Erklärung (Storyline Kapitel 4), Stand und Version unverändert. |
-| 13 | Erste Runde / elf Stiche spielen / je Zug gilt die erwartete Karte (hervorgehoben); an fünf Momenten erklärt Resi. Am Ende Abrechnung und Haken. |
+| 13 | Erste Runde / elf Stiche spielen / je Zug gilt die erwartete Karte (hervorgehoben); an fünf Momenten erklärt Resi. Am Ende Abrechnung. |
 | 14 | Freie Runde / „Resi, was würdest du tun?“ / der Zug des Computerspielers wird hervorgehoben (Ansage, Tausch, Drücken, Karte); der Stand ändert sich nicht. |
 | 15 | Fehlerfälle / unbekannte Übung oder ID, alte Version, unerlaubter Zug, Zug nach Ende, Tipp ohne eigenen Zug / 404, 409, 422, 422, 422; Meldung auf Deutsch, Stand unverändert. |
 | 16 | Server nicht erreichbar oder Stand verloren / Übung öffnen / Meldung mit „Nochmal versuchen“ bzw. neue Übung. |
@@ -77,7 +78,7 @@ Tisch und setzen dafür künftig `#spielen` im Test-Setup; ihre Prüfungen bleib
 ```mermaid
 flowchart LR
   subgraph FE[Frontend]
-    App[App: Adresse und Haken]:::changed
+    App[App: Adresse]:::changed
     Lesson[Lehrbuch: chapters, figures]:::new
     Quiz[Quiz]:::new
     Stube[Stube: Spieltisch]:::changed
@@ -146,7 +147,7 @@ vorkommen, und als Daten abgelegt.
 | `backend/app/api/routes.py` | vier Routen |
 | `backend/app/games/service.py` | `hint(game_id)` |
 | `backend/tests/test_training.py` | neu |
-| `frontend/src/App.tsx` | Startseite, Adresse, Haken |
+| `frontend/src/App.tsx` | Startseite, Adresse |
 | `frontend/src/components/Stube.tsx` | neu aus bisherigem `App.tsx`: Tisch für Partie, Übung, freie Runde |
 | `frontend/src/components/{Lesson,Quiz,Resi,Forms,figures}.tsx`, `chapters.tsx`, `quizzes.ts` | neu (Texte und Grafik aus dem Spike) |
 | `frontend/src/useGame.ts` | Quelle (Partie, Übung, freie Runde) mit eigenem Schlüssel; Replay endet beim Verlassen; Tipp |
