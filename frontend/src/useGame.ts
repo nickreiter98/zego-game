@@ -8,13 +8,16 @@ import { beforeDeal, fromView, Shown, step, without } from './shown';
 import { spoken } from './text';
 
 export type Activity = 'dealing' | 'moving' | 'idle';
-/** Where the table comes from. The id stored under `key` survives a reload of the tab. */
-export type Source = { key: string; url: string; body: object; deals: boolean };
+/** Where the table comes from. The id stored under `key` survives a reload of the tab.
+ *  With `code` it is a table shared with others: the server also tells us what they do. */
+export type Source = { key: string; url: string; body: object; deals: boolean; code?: string };
 export const PLAY: Source = { key: 'cego.game', url: '/api/games', body: {}, deals: true };
 export const exerciseSource = (exercise: string): Source =>
   ({ key: `cego.training.${exercise}`, url: '/api/training', body: { exercise }, deals: false });
 /** The free round of the training: a normal game with its own id. */
 export const FREE: Source = { ...PLAY, key: 'cego.training.frei' };
+export const tableSource = (code: string): Source =>
+  ({ key: `cego.table.${code}`, url: '/api/tables', body: {}, deals: true, code });
 type Bubbles = Record<number, string>;
 
 /** The announcements so far, for the seats that keep their bubble during the bidding. */
@@ -22,6 +25,12 @@ const saidIn = (view: Game['view']): Bubbles => Object.fromEntries(
   Object.entries(view.bidding?.said ?? {}).map(([seat, event]) => [seat, spoken(event)]).filter(([, text]) => text),
 );
 const spot = (name: string) => document.querySelector(`[data-spot="${name}"]`);
+
+/** At a shared table: the events of the current round that came after `version`. */
+const newsSince = (next: Game, version: number): Game => (!next.log ? next : {
+  ...next,
+  events: next.log.filter((b) => b.version > version && b.round === next.view.round).flatMap((b) => b.events),
+});
 
 export function useGame(source: Source) {
   const [cards, setCards] = useState<Record<number, Card>>({});
@@ -31,18 +40,26 @@ export function useGame(source: Source) {
   const [activity, setActivity] = useState<Activity>('moving');
   const [error, setError] = useState('');
   const [deals, setDeals] = useState(0);
+  const [offline, setOffline] = useState(false);
   const [tip, setTip] = useState<{ at: string; action: Action } | null>(null);  // Resi's suggestion for one view
 
   // Refs: a replay and a second click both need the current value, not that of the last render.
   const running = useRef(false);
   const faces = useRef<Record<number, Card>>({});
   const table = useRef<Shown | null>(null);
+  const latest = useRef<Game | null>(null);
+  const inbox = useRef<Game[]>([]);  // news from the stream that wait for their turn
   const played = useRef(new Set<string>());
   const left = useRef(false);  // the table is gone: a replay still running must not touch the next one
 
   function put(next: Shown) {
     table.current = next;
     flushSync(() => setShown(next));  // flights measure the page right after
+  }
+
+  function keep(next: Game) {
+    latest.current = next;
+    setGame(next);
   }
 
   async function say(seat: number, text: string) {
@@ -95,7 +112,7 @@ export function useGame(source: Source) {
   function settle(next: Game) {
     if (left.current) return;
     put(fromView(next.view));
-    setGame(next);
+    keep(next);
     setBubbles(saidIn(next.view));
     const { result, round, totals, game_over } = next.view;
     const key = `${next.id}:${round}`;
@@ -117,13 +134,14 @@ export function useGame(source: Source) {
     }
     running.current = false;
     setActivity('idle');
+    pump();
   }
 
   async function deal(next: Game) {
     setActivity('dealing');
     setBubbles({});
     put(beforeDeal(next.view));
-    flushSync(() => setGame(next));  // on page load there is no table until now, and the flights need one
+    flushSync(() => keep(next));  // on page load there is no table until now, and the flights need one
     setDeals((n) => n + 1);
     cuckoo();
     if (!reducedMotion()) {
@@ -140,6 +158,25 @@ export function useGame(source: Source) {
     setActivity('moving');
     await replay(next.events);
     settle(next);
+  }
+
+  /** A shared table's news, from the stream or as the answer to our own request. */
+  async function receive(next: Game) {
+    const now = latest.current!;
+    if (next.version < now.version) return;
+    if (next.version === now.version) return keep(next);  // someone is away, or ready
+    const news = newsSince(next, now.version);
+    if (next.view.round !== now.view.round) return deal(news);
+    await replay(news.events);
+    settle(news);
+  }
+
+  function pump() {
+    while (!running.current && !left.current && inbox.current.length) {
+      const next = inbox.current.shift()!;
+      if (next.version > latest.current!.version) void exclusive(() => receive(next));
+      else if (next.version === latest.current!.version) keep(next);
+    }
   }
 
   async function loadCards() {
@@ -161,15 +198,24 @@ export function useGame(source: Source) {
     await create();
   });
 
+  function show(next: Game) {
+    if (next.view.result) played.current.add(`${next.id}:${next.view.round}`);
+    settle(next);
+  }
+
   /** On coming back or after a reload: carry on with the stored one; an unknown one starts anew. */
   const resume = () => exclusive(async () => {
     await loadCards();
+    if (source.code) {
+      const next = await request<Game>(`${source.url}/${source.code}`);
+      // Just started, nobody has moved yet: show the dealing.
+      if (next.log?.length === 1 && !next.view.history.length) return deal(newsSince(next, -1));
+      return show(next);
+    }
     const id = sessionStorage.getItem(source.key);
     if (!id) return create();
     try {
-      const next = await request<Game>(`${source.url}/${id}`);
-      if (next.view.result) played.current.add(`${next.id}:${next.view.round}`);
-      settle(next);
+      show(await request<Game>(`${source.url}/${id}`));
     } catch (problem) {
       if (!(problem instanceof ApiError) || problem.status !== 404) throw problem;
       await create();
@@ -178,9 +224,9 @@ export function useGame(source: Source) {
 
   /** A POST on the current game or exercise; an outdated one is reloaded before the error is shown. */
   async function post(path: string, body: object) {
-    const url = `${source.url}/${game!.id}`;
+    const url = `${source.url}/${latest.current!.id}`;
     try {
-      return await request<Game>(`${url}/${path}`, { version: game!.version, ...body });
+      return await request<Game>(`${url}/${path}`, { version: latest.current!.version, ...body });
     } catch (problem) {
       if (!(problem instanceof ApiError) || problem.status !== 409) throw problem;
       settle(await request<Game>(url));
@@ -189,7 +235,8 @@ export function useGame(source: Source) {
   }
 
   const send = (action: Action) => exclusive(async () => {
-    const next = await post('actions', action);
+    const before = latest.current!.version;
+    const next = newsSince(await post('actions', action), before);
     // No event tells us about our own discard.
     if (action.type === 'druecken') {
       put(without(table.current!, action.card!));
@@ -199,7 +246,11 @@ export function useGame(source: Source) {
     settle(next);
   });
 
-  const nextRound = () => exclusive(async () => deal(await post('rounds', {})));
+  const nextRound = () => exclusive(async () => {
+    const next = await post('rounds', {});
+    if (source.code) await receive(next);  // dealt only once everyone is ready
+    else await deal(next);
+  });
 
   const at = game ? `${game.id}:${game.version}` : '';
   const ask = () => exclusive(async () => {
@@ -218,6 +269,41 @@ export function useGame(source: Source) {
     void resume();
   }, []);
 
-  return { cards, game, shown, bubbles, activity, error, deals, start, resume, send, nextRound,
+  // While a shared table is open the server counts us as present and sends what happens.
+  const loaded = !!game;
+  useEffect(() => {
+    if (!source.code || !loaded) return;
+    let stream: EventSource;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    let lost: ReturnType<typeof setTimeout> | undefined;
+    const back = () => {
+      clearTimeout(lost);
+      lost = undefined;
+      setOffline(false);
+    };
+    const open = () => {
+      stream = new EventSource(`${source.url}/${source.code}/stream?after=${latest.current!.version}`);
+      stream.onopen = back;
+      stream.onmessage = (message) => {
+        back();
+        inbox.current.push(JSON.parse(message.data));
+        pump();
+      };
+      stream.onerror = () => {
+        if (latest.current!.view.game_over) return stream.close();
+        // The browser reconnects by itself; say something only if that takes a while.
+        lost ??= setTimeout(() => setOffline(true), 4000);
+        if (stream.readyState === 2) retry = setTimeout(open, 3000);  // closed: it gave up
+      };
+    };
+    open();
+    return () => {
+      stream.close();
+      clearTimeout(retry);
+      clearTimeout(lost);
+    };
+  }, [loaded]);
+
+  return { cards, game, shown, bubbles, activity, error, offline, deals, start, resume, send, nextRound,
     ask, tip: tip?.at === at ? tip.action : null };
 }

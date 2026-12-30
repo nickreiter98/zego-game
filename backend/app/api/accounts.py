@@ -132,5 +132,6 @@ def change(body: Changes, request: Request):
 
 @router.delete("/me", status_code=204)
 def delete(body: Password, request: Request, response: Response):
-    _call(_accounts(request).delete, request.cookies.get(COOKIE), body.password, _ip(request))
+    user_id = _call(_accounts(request).delete, request.cookies.get(COOKIE), body.password, _ip(request))
+    request.app.state.tables.remove_user(user_id)
     response.delete_cookie(COOKIE)

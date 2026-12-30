@@ -108,6 +108,19 @@ test_8_accounts() {
     [ "$open" = 202 ] && compose logs cego | grep -q '#bestaetigen/'
 }
 
+# The live updates of a table must pass Caddy at once, not when the stream ends.
+test_9_live_stream_through_caddy() {
+    token=$(compose logs cego | grep -oE '#bestaetigen/[A-Za-z0-9_-]+' | tail -1 | cut -d/ -f2)
+    post() { curl -s -b "$TMP/jar" -c "$TMP/jar" -H 'Content-Type: application/json' -d "$2" "$HTTP/api/$1"; }
+    post auth/verify "{\"token\":\"$token\"}"
+    post auth/login '{"login":"Docker","password":"sehr-geheim-123"}' >/dev/null
+    code=$(post tables '{"rounds":4}' | cut -d'"' -f4)
+    post "tables/$code/start" '{}'
+    curl -s -N -b "$TMP/jar" --max-time 5 "$HTTP/api/tables/$code/stream" >"$TMP/stream"
+    head -c 200 "$TMP/stream"
+    grep -q '^data: {"id"' "$TMP/stream"
+}
+
 check "1 up, cego healthy" test_1_up_and_healthy
 [ "$failed" = 0 ] || { compose logs --tail 20; exit 1; }
 check "2 start page and linked files" test_2_start_page_and_linked_files
@@ -116,5 +129,6 @@ check "4 404 as JSON" test_4_not_found
 check "5 port 8000 not published" test_5_port_8000_not_published
 check "6 app not root" test_6_not_root
 check "8 accounts closed by default, open with a mailer" test_8_accounts
+check "9 live stream passes Caddy" test_9_live_stream_through_caddy
 check "7 HTTPS and redirect" test_7_https_on_localhost
 exit $failed

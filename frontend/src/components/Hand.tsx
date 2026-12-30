@@ -7,11 +7,12 @@ type Props = {
   cards: Record<number, Card>; hand: number[]; laid: number[]; view: View; idle: boolean;
   exchange: Exchange; onSend: (action: Action) => void;
   marked: number[];  // cards Resi points at
+  watching?: boolean;  // someone else's turn: nothing to choose, nothing to grey out
 };
 
-export default function Hand({ cards, hand, laid, view, idle, exchange, onSend, marked }: Props) {
-  const keeping = idle && view.phase === 'keep';
-  const dims = idle && ['keep', 'discard', 'play'].includes(view.phase);
+export default function Hand({ cards, hand, laid, view, idle, exchange, onSend, marked, watching }: Props) {
+  const keeping = idle && !watching && view.phase === 'keep';
+  const dims = idle && !watching && ['keep', 'discard', 'play'].includes(view.phase);
 
   function actionFor(id: number) {
     return idle ? view.legal_actions.find((a) => a.card === id) : undefined;

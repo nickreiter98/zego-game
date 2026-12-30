@@ -10,10 +10,10 @@ export function title({ id, name, factor, value, ulti, gegensolo }: Contract) {
   return `${name}${times}${gegensolo && id !== 'solo' ? ' (Gegensolo)' : ''}`;
 }
 
-export function contractLine(contract: Contract) {
+export function contractLine(contract: Contract, names = NAMES) {
   const { declarer } = contract;
   if (contract.id === 'raeuber') return `${title(contract)} · jeder gegen jeden`;
-  return `${title(contract)} · ${declarer === 0 ? 'du spielst' : `${NAMES[declarer]} spielt`}`;
+  return `${title(contract)} · ${declarer === 0 ? 'du spielst' : `${names[declarer]} spielt`}`;
 }
 
 const SPECIALS: Record<string, string> = {
@@ -44,9 +44,9 @@ export function spoken({ type, name, ulti }: GameEvent) {
   return word ? `${word}!` : '';
 }
 
-export function currentBid(view: View) {
+export function currentBid(view: View, names = NAMES) {
   const bid = view.bidding;
   if (!bid?.name) return 'Ansagen';
   const factor = bid.factor ? ` (×${bid.factor})` : '';
-  return `Gebot: ${bid.name}${factor} bei ${bid.holder === 0 ? 'dir' : NAMES[bid.holder!]}`;
+  return `Gebot: ${bid.name}${factor} bei ${bid.holder === 0 ? 'dir' : names[bid.holder!]}`;
 }

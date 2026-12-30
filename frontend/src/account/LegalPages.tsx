@@ -28,6 +28,10 @@ export function Privacy() {
         DSGVO). Die Anschrift erheben wir, um [Zweck der Anschrift].</p>
       <p>Andere Spieler sehen nur deinen Nutzernamen, nie E-Mail, Namen oder Anschrift.</p>
 
+      <h2>Spiele mit anderen</h2>
+      <p>Von Partien gegen andere speichern wir, wer mitgespielt hat, die Züge und die Ergebnisse (Art. 6
+        Abs. 1 lit. b DSGVO). Löschst du dein Konto, bleiben die Partien ohne deinen Namen erhalten.</p>
+
       <h2>Cookie</h2>
       <p>Nach dem Anmelden setzen wir ein Cookie, das dich 30 Tage angemeldet hält. Es ist technisch notwendig.
         Werbung und Tracking gibt es nicht.</p>

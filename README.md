@@ -25,8 +25,9 @@ npm run dev        # http://localhost:5173
 
 ## Accounts
 
-Register, sign in and delete an account at `#konto` / `#registrieren`; playing against each other comes later
-(`specs/multiplayer/spec.md`). Locally the accounts are in `backend/data/cego.db` and no mail is sent: the
+Register, sign in and delete an account at `#konto` / `#registrieren`. With an account you play against each
+other at `#lobby`: open a table, send the invite link, bots take the free seats (`specs/multiplayer/spec.md`).
+Locally the accounts are in `backend/data/cego.db` and no mail is sent: the
 confirmation and reset links appear in the server log.
 
 | Variable | Meaning |
@@ -51,7 +52,8 @@ On the server (Docker with Compose, ports 80 and 443 open):
 3. `docker compose up -d --build`
 
 Caddy gets and renews the certificate itself. Update with `git pull && docker compose up -d --build`.
-Games live in memory: a restart ends running games. Accounts are kept in the volume `cego_data`.
+Solo games live in memory: a restart ends them. Accounts and games with others are kept in the volume
+`cego_data` and go on after a restart.
 
 Locally the same command serves the game at http://localhost (with Colima: `colima start` first).
 

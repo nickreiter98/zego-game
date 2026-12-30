@@ -1,4 +1,4 @@
-"""A game of 12 rounds: the dealer moves on and the scores add up."""
+"""A game of several rounds: the dealer moves on and the scores add up."""
 import random
 
 from . import game, views
@@ -7,15 +7,15 @@ ROUNDS = 12
 FIRST_DEALER = 3
 
 
-def new_match(seed=None):
+def new_match(seed=None, rounds=ROUNDS):
     rng = random.Random(seed)
-    seeds = [rng.getrandbits(64) for _ in range(ROUNDS)]
-    return {"seeds": seeds, "round": 1, "totals": [0, 0, 0, 0], "history": [],
+    seeds = [rng.getrandbits(64) for _ in range(rounds)]
+    return {"seeds": seeds, "rounds": rounds, "round": 1, "totals": [0, 0, 0, 0], "history": [],
             "state": game.new_game(seeds[0], FIRST_DEALER)}
 
 
 def game_over(match):
-    return match["round"] == ROUNDS and match["state"]["phase"] == "done"
+    return match["round"] == match["rounds"] and match["state"]["phase"] == "done"
 
 
 def apply(match, action):
@@ -42,5 +42,5 @@ def next_round(match):
 
 
 def view_for(match, seat):
-    return {**views.view_for(match["state"], seat), "round": match["round"], "totals": list(match["totals"]),
-            "history": list(match["history"]), "game_over": game_over(match)}
+    return {**views.view_for(match["state"], seat), "round": match["round"], "rounds": match["rounds"],
+            "totals": list(match["totals"]), "history": list(match["history"]), "game_over": game_over(match)}

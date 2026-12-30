@@ -38,6 +38,40 @@ CREATE TABLE IF NOT EXISTS held_names (
     username_key TEXT PRIMARY KEY,
     expires_at REAL NOT NULL
 );
+CREATE TABLE IF NOT EXISTS tables (
+    code TEXT PRIMARY KEY,
+    creator_id INTEGER,
+    private INTEGER NOT NULL,
+    rounds INTEGER NOT NULL,
+    status TEXT NOT NULL,              -- waiting, playing, finished, aborted
+    seed TEXT,                         -- secret: it gives away every hand
+    created_at REAL NOT NULL,
+    finished_at REAL
+);
+-- People only; a seat without a row is a bot's. A deleted account leaves user_id empty.
+CREATE TABLE IF NOT EXISTS seats (
+    code TEXT NOT NULL REFERENCES tables(code) ON DELETE CASCADE,
+    seat INTEGER NOT NULL,
+    user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    gone INTEGER NOT NULL DEFAULT 0,   -- left during the game; a bot plays on
+    PRIMARY KEY (code, seat)
+);
+CREATE TABLE IF NOT EXISTS moves (
+    code TEXT NOT NULL REFERENCES tables(code) ON DELETE CASCADE,
+    no INTEGER NOT NULL,
+    action TEXT NOT NULL,
+    bot INTEGER NOT NULL,
+    PRIMARY KEY (code, no)
+);
+CREATE TABLE IF NOT EXISTS results (
+    code TEXT NOT NULL REFERENCES tables(code) ON DELETE CASCADE,
+    round INTEGER NOT NULL,
+    contract TEXT NOT NULL,
+    declarer INTEGER NOT NULL,
+    payments TEXT NOT NULL,
+    PRIMARY KEY (code, round)
+);
+CREATE INDEX IF NOT EXISTS seats_by_user ON seats(user_id);
 """
 
 

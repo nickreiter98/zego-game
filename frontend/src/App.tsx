@@ -1,4 +1,4 @@
-// Start page, play, training and account. The address (#spielen, #training/4, #konto) says where we are.
+// Start page, play, training, lobby and account. The address (#spielen, #training/4, #konto) says where we are.
 import { useEffect, useState } from 'react';
 import { Legal } from './account/Frame';
 import Konto from './account/Konto';
@@ -10,6 +10,8 @@ import Lesson from './components/Lesson';
 import Quiz from './components/Quiz';
 import Stube from './components/Stube';
 import { QUIZZES } from './quizzes';
+import Lobby from './tables/Lobby';
+import Room from './tables/Room';
 
 const TABLES: Record<number, string> = { 2: 'stich', 5: 'leger', 11: 'runde' };
 const FIRST_ROUND = 11;  // its exercise is followed by the free round
@@ -37,6 +39,8 @@ export default function App() {
   );
 
   if (mode === 'spielen') return <Stube key="play" nav={nav} />;
+  if (mode === 'lobby') return <Lobby />;
+  if (mode === 'tisch') return <Room key={number} code={number ?? ''} nav={nav} />;
   if (mode === 'konto') return <Konto />;
   if (mode === 'registrieren') return <Register />;
   if (mode === 'bestaetigen') return <Confirm key={number} token={number ?? ''} />;
@@ -82,6 +86,7 @@ export default function App() {
       <p>Schwarzwälder Stube</p>
       <a className="choice" href="#training"><b>Training</b><span>Resi bringt dir das Spiel bei.</span></a>
       <a className="choice" href="#spielen"><b>Spielen</b><span>12 Runden gegen Resi, Bärbel und Xaver.</span></a>
+      <a className="choice" href="#lobby"><b>Mit anderen</b><span>Online gegen Freunde, Bots füllen auf.</span></a>
       <a className="to-account" href="#konto">Konto: anmelden oder registrieren</a>
       <Legal />
     </div>

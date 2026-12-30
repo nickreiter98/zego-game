@@ -167,3 +167,47 @@ Wiederherstellung automatisieren.
 ### Grenzen
 - Ein neuer Server bedeutet einige Minuten Ausfall, laufende Spiele sind weg, Caddy holt ein neues Zertifikat.
 - Die Wiederherstellung aus einem Snapshot (README) ist nicht erprobt.
+
+## 5. Etappe 3: Mehrspieler
+
+### Umfang
+Lobby, Einladungslink, Warteraum, gemeinsames Spiel mit Live-Anzeige, Bots auf freien Plätzen, 4, 8 oder 12 Runden.
+
+**Nicht-Ziele:** Chat, Zuschauer, Matchmaking, Tipp am Mehrspielertisch, mehrere Server-Prozesse.
+
+### Regeln
+- Ein Tisch je Konto. Wer zuerst beitritt, sitzt gegenüber. Freie Plätze bekommen Bots (Resi, Bärbel, Xaver).
+- Offene Tische stehen in der Lobby, private nur unter ihrem Link. Nur wer den Tisch eröffnet hat, startet;
+  geht diese Person, geht das Recht weiter.
+- Jeder sieht sich auf Sitz 0; der Server dreht Sicht und Events. Fremde Karten verlassen den Server nie.
+- 60 s je Zug, dann zieht der Bot. Ohne Lebenszeichen seit 10 s gilt jemand als weg: nach 10 s zieht der Bot.
+- Die nächste Runde kommt, wenn alle Anwesenden bereit sind, spätestens nach 30 s.
+- Ist niemand da, pausiert das Spiel; nach 30 Minuten ist es abgebrochen. Leere Wartetische verschwinden ebenso.
+- Verlassen (zweimal klicken) gibt den Platz für den Rest der Partie an einen Bot. Konto löschen ebenso.
+- Jeder Zug wird gespeichert. Nach einem Neustart wird das Spiel aus Startwert und Zügen nachgespielt; geht
+  das nicht mehr (Regeln geändert), ist nur dieser Tisch abgebrochen.
+
+### Akzeptanzbeispiele
+| # | Gegeben / Wenn / Dann |
+|---|---|
+| 1 | Zwei Konten / Tisch eröffnen, per Link beitreten, starten / beide am selben Tisch mit Nutzernamen. |
+| 2 | Fremdes Konto / Sicht, Stream oder Zug an diesem Tisch / 403. |
+| 3 | Nicht am Zug oder alte Version / ziehen / 422 bzw. 409, nichts geändert. |
+| 4 | Jemand zieht / die anderen sehen den Zug ohne Neuladen. |
+| 5 | Fenster zu / Bot spielt weiter; Fenster auf: selbst weiterspielen. |
+| 6 | Neustart des Servers / gleiche Sicht, gleiche Version, Spiel geht weiter. |
+| 7 | 4 Runden / jeder gibt einmal, Punkte summieren sich zu 0, Ergebnisse gespeichert. |
+| 8 | Ohne Anmeldung / Lobby oder Link / Hinweis zum Anmelden, danach zurück zum Tisch. |
+
+### API
+| Request | Ergebnis |
+|---|---|
+| `GET /api/tables` | eigener Tisch und offene Tische |
+| `POST /api/tables` | `{rounds, private}` → `{code}` |
+| `GET /api/tables/{code}/room` | Warteraum |
+| `POST /api/tables/{code}/join`, `/leave`, `/start` | Platz nehmen, gehen, starten |
+| `GET /api/tables/{code}` | Sicht des eigenen Sitzes |
+| `GET /api/tables/{code}/stream` | SSE: dieselbe Sicht bei jeder Änderung, mit den Events seit der letzten |
+| `POST /api/tables/{code}/actions`, `/rounds` | Zug, bereit für die nächste Runde |
+
+Die Version eines Tisches ist die Zahl der gespeicherten Züge. Der Startwert ist geheim.

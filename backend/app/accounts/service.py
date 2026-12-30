@@ -153,6 +153,12 @@ class Accounts:
             raise Unauthorized("Bitte melde dich an")
         return user
 
+    def member(self, session):
+        """Who is asking: id and name of the signed-in user."""
+        with self.database.transaction() as db:
+            user = self._user(db, session)
+            return {"id": user["id"], "username": user["username"]}
+
     def profile(self, session):
         with self.database.transaction() as db:
             return _profile(self._user(db, session))
@@ -210,6 +216,7 @@ class Accounts:
         user = self._confirm(session, password, ip)
         with self.database.transaction() as db:
             db.execute("DELETE FROM users WHERE id = ?", (user["id"],))  # sessions and tokens go with it
+        return user["id"]
 
     def block(self, username):
         """Returns whether there is such a user."""
