@@ -105,6 +105,21 @@ with sync_playwright() as playwright:
                 if not box or box["x"] < -1 or box["x"] + box["width"] > 391:
                     failures.append(f"390 {address}: {name} out of reach")
     page.close()
+    # Every chapter in the contents is on screen: on phones, and in a low window after scrolling the page.
+    for width, height in [(390, 740), (430, 850), (1280, 520)]:
+        page = browser.new_page(viewport={"width": width, "height": height}, reduced_motion="reduce")
+        page.route("**/api/**", lambda route, request: route.fulfill(json=CARDS))
+        page.goto(f"{URL}/#training/0")
+        links = page.get_by_role("navigation", name="Kapitel").get_by_role("link")
+        links.first.wait_for()
+        boxes = [links.nth(i).bounding_box() for i in range(links.count())]
+        bottom = page.evaluate("document.documentElement.scrollHeight")
+        inside = sum(b["x"] >= -1 and b["x"] + b["width"] <= width + 1 and b["y"] + b["height"] <= bottom for b in boxes)
+        clipped = page.evaluate("(() => { const c = document.querySelector('.contents'); "
+                                "return c.scrollHeight - c.clientHeight; })()")
+        if inside != 12 or clipped > 1:
+            failures.append(f"{width}x{height} contents: {inside} of 12 chapters on screen, {clipped}px hidden")
+        page.close()
     browser.close()
 
 print("\n".join(failures) or "layout ok")

@@ -12,14 +12,12 @@ import Stube from './components/Stube';
 import { QUIZZES } from './quizzes';
 
 const TABLES: Record<number, string> = { 2: 'stich', 5: 'leger', 11: 'runde' };
-const FIRST_ROUND = 11;  // its exercise is followed by the free round  // chapters with an exercise at the table
+const FIRST_ROUND = 11;  // its exercise is followed by the free round
 
-const DONE = 'cego.training.read';  // the ticks, kept across visits
 const CHAPTER = 'cego.training.chapter';  // the chapter read last
 
 export default function App() {
   const [hash, setHash] = useState(location.hash);
-  const [done, setDone] = useState<number[]>(() => JSON.parse(localStorage.getItem(DONE) ?? '[]'));
   useEffect(() => {
     const read = () => setHash(location.hash);
     addEventListener('hashchange', read);
@@ -30,16 +28,6 @@ export default function App() {
   const last = Number(sessionStorage.getItem(CHAPTER) ?? 0);
   const chapter = number && CHAPTERS[Number(number)] ? Number(number) : last;
   if (mode === 'training') sessionStorage.setItem(CHAPTER, String(chapter));
-
-  function tick() {
-    if (done.includes(chapter)) return;
-    const next = [...done, chapter];
-    localStorage.setItem(DONE, JSON.stringify(next));
-    setDone(next);
-  }
-
-  /** Reading on ticks a chapter; one with an exercise is ticked by passing it. */
-  const read = () => { if (!CHAPTERS[chapter].exercise) tick(); };
 
   const nav = (
     <nav className="modes" aria-label="Bereich">
@@ -69,7 +57,7 @@ export default function App() {
           <ol>
             {CHAPTERS.map((c, i) => (
               <li key={c.title}>
-                <a href={`#training/${i}`} title={c.title} className={done.includes(i) ? 'done' : ''}
+                <a href={`#training/${i}`} title={c.title}
                   aria-current={i === chapter ? 'step' : undefined}>{i + 1}</a>
               </li>
             ))}
@@ -78,15 +66,15 @@ export default function App() {
         </nav>
       );
       const first = chapter === FIRST_ROUND;
-      return <Stube key={table} nav={nav} exercise={{ name: table, contents, onDone: tick,
+      return <Stube key={table} nav={nav} exercise={{ name: table, contents,
         next: first ? 'Zur freien Runde' : undefined,
         onNext: () => { location.hash = first ? `#training/${chapter}/frei` : `#training/${chapter + 1}`; } }} />;
     }
     const quiz = QUIZZES[chapter];
     const exercise = page === 'uebung' && quiz
-      ? <Quiz key={chapter} chapter={chapter} quiz={quiz} onPassed={tick} /> : undefined;
-    return <Lesson chapter={chapter} done={done} nav={nav} onRead={read} exercise={exercise} practise={!!quiz || !!table}
-      free={chapter === FIRST_ROUND && done.includes(chapter)} />;
+      ? <Quiz key={chapter} chapter={chapter} quiz={quiz} /> : undefined;
+    return <Lesson chapter={chapter} nav={nav} exercise={exercise} practise={!!quiz || !!table}
+      free={chapter === FIRST_ROUND} />;
   }
   return (
     <div className="loading start">

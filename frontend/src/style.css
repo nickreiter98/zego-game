@@ -333,7 +333,6 @@ footer { display: flex; flex-direction: column; align-items: center; min-width: 
 .chapters h2 { font: 700 15px var(--serif); margin-bottom: 4px; }
 .chapters ol { display: grid; grid-template-columns: repeat(6, 26px); justify-content: center; gap: 4px; list-style: none; }
 .chapters a { display: grid; place-items: center; width: 26px; height: 26px; font-size: 13px; }
-.chapters a.done { border-color: #9be08a; }
 .resi {
   display: flex; align-items: center; gap: 12px; min-height: 0; overflow: auto; padding: 10px 14px; margin-bottom: 4px;
   color: var(--wood-dark); background: var(--cream); border: 4px solid var(--wood-dark); border-radius: 16px;
@@ -362,7 +361,6 @@ footer { display: flex; flex-direction: column; align-items: center; min-width: 
 .contents li a:hover { background: #0003; }
 .contents li a[aria-current] { background: linear-gradient(#d2382c, #8f1812); }
 .contents i { flex: none; display: grid; place-items: center; width: 22px; height: 22px; font: 700 12px var(--serif); border: 1.5px solid var(--brass); border-radius: 50%; }
-.contents i.done { background: #2f6b46; }
 .page {
   padding: 26px 40px 30px; color: #2b180c; background: linear-gradient(#f8f0dc, #efe2c3);
   border: 6px solid var(--wood-dark); border-radius: 18px; box-shadow: inset 0 0 0 3px var(--brass), 0 16px 40px #000a;
@@ -418,8 +416,7 @@ figure th, figure td { padding: 4px 16px; border: 1px solid #fff4; }
 @media (max-width: 860px) {
   .book { grid-template-columns: minmax(0, 1fr); padding: 8px; gap: 8px; }
   .contents { position: static; max-height: none; }
-  .contents nav { display: flex; gap: 10px; overflow-x: auto; }
-  .contents nav div { flex: none; }
+  .contents nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 10px; }
   .contents ol { display: flex; gap: 4px; }
   .contents h2 { font-size: 13px; margin: 0; }
   .contents li a { font-size: 0; padding: 2px; }
@@ -427,6 +424,10 @@ figure th, figure td { padding: 4px 16px; border: 1px solid #fff4; }
   .page article p { font-size: 16px; }
   .mini img { width: 46px; }
   .sign-between { line-height: 86px; font-size: 18px; }
+}
+/* Low windows: the contents scroll with the page, or the last chapters hide inside the sidebar. */
+@media (max-height: 560px) {
+  .contents { position: static; max-height: none; }
 }
 
 /* --- SPIKE: the games at a glance --- */

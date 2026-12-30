@@ -135,20 +135,17 @@ describe('training, slice 1', () => {
     expect(screen.queryByRole('link', { name: 'Jetzt selbst probieren' })).toBeNull();
   });
 
-  it('5: Weiter ticks a reading chapter for good, but not an exercise chapter', async () => {
+  it('5: no chapter gets a tick and nothing about reading is stored', async () => {
     fakeServer({ cards });
     location.hash = '#training/0';
-    const app = render(<App />);
-    const ticked = () => TITLES.map((_, i) => i + 1)
-      .filter((n) => contents().getAllByRole('link')[n - 1].textContent!.startsWith('✓'));
+    render(<App />);
     for (const title of TITLES.slice(1)) await userEvent.click(link(`Weiter: ${title} →`));
+    expect(link('Freie Runde').getAttribute('href')).toBe('#training/11/frei');
     await userEvent.click(link('Ab an den Tisch!'));
     await go('#training/0');
-    expect(ticked()).toEqual([1, 5, 7, 8, 9, 10, 11]);
-
-    app.unmount();
-    render(<App />);
-    expect(ticked()).toEqual([1, 5, 7, 8, 9, 10, 11]);
+    expect(contents().getAllByRole('link').map((a) => a.querySelector('i')!.textContent))
+      .toEqual(TITLES.map((_, i) => String(i + 1)));
+    expect(localStorage.length).toBe(0);
   });
 
   it('6: Spielformen lists 15 games in three groups; Escape closes and the game stays', async () => {
@@ -213,13 +210,11 @@ const wrongTone = () => screen.getByRole('region', { name: 'Resi erklärt' }).cl
 const answer = (name: string) => userEvent.click(screen.getByRole('button', { name }));
 const asks = (n: number, of: number) => waitFor(() => expect(screen.getByText(`Frage ${n} von ${of}`)).toBeTruthy());
 const onward = () => answer('Nächste Frage');
-const ticked = (title: string) => contents().getByRole('link', { name: new RegExp(title) }).textContent!.startsWith('✓');
 
 /** Wrong first: explanation, same question. Then right: explanation, on to the next. */
-async function solve(questions: { wrong: string; right: string; why: string }[], title: string) {
+async function solve(questions: { wrong: string; right: string; why: string }[]) {
   for (const [i, { wrong, right, why }] of questions.entries()) {
     await asks(i + 1, questions.length);
-    expect(ticked(title)).toBe(false);
     await answer(wrong);
     expect(say()).toContain(why);
     expect(wrongTone()).toBe(true);
@@ -230,14 +225,13 @@ async function solve(questions: { wrong: string; right: string; why: string }[],
     expect(wrongTone()).toBe(false);
     if (i < questions.length - 1) await onward();
   }
-  expect(ticked(title)).toBe(true);
 }
 
 describe('training, slice 2', () => {
-  it('8: card height: a right card leads on, a wrong one is explained and asked again; tick after question 5', async () => {
+  it('8: card height: a right card leads on, a wrong one is explained and asked again', async () => {
     fakeServer({ cards });
     location.hash = '#training/1';
-    const app = render(<App />);
+    render(<App />);
     await userEvent.click(link('Jetzt selbst probieren'));
     expect(location.hash).toBe('#training/1/uebung');
     await solve([
@@ -246,10 +240,7 @@ describe('training, slice 2', () => {
       { wrong: 'Karo 1', right: 'Karo Bube', why: 'Jedes Bild steht über jeder Leeren.' },
       { wrong: 'Herz König', right: 'Trumpf 2', why: 'Auch der kleinste Trumpf sticht jeden König.' },
       { wrong: 'Mund', right: 'Gstieß', why: 'Über dem Gstieß ist nur der Himmel.' },
-    ], 'Die Karten und ihre Werte');
-    app.unmount();
-    render(<App />);
-    expect(ticked('Die Karten und ihre Werte')).toBe(true);
+    ]);
   });
 
   it('8: the question survives switching and a reload, and the quiz can be repeated', async () => {
@@ -271,7 +262,6 @@ describe('training, slice 2', () => {
     await answer('Fertig');
     await answer('Nochmal von vorn');
     await asks(1, 5);
-    expect(ticked('Die Karten und ihre Werte')).toBe(true);
   });
 
   it('9: counting: three tricks of 9, 6 and 5 points with three proposals each', async () => {
@@ -289,7 +279,7 @@ describe('training, slice 2', () => {
       { wrong: '11 Punkte', right: '9 Punkte', why: 'Zusammen 9' },
       { wrong: '8 Punkte', right: '6 Punkte', why: 'Zusammen 6' },
       { wrong: '7 Punkte', right: '5 Punkte', why: 'Zusammen 5' },
-    ], 'Zählen');
+    ]);
     await answer('Fertig');
     expect(say()).toContain('20 Punkte hast du. Für 40 fehlt dir noch mal so viel.');
   });
@@ -313,7 +303,6 @@ describe('training, slice 3: exercises at the table', () => {
   const says = (text: string) => waitFor(() => expect(resi()).toContain(text));
   const card = (name: string) => within(screen.getByRole('group', { name: 'Deine Karten' }))
     .getByRole('button', { name });
-  const ticked = (title: string) => contents().getByRole('link', { name: new RegExp(title) }).textContent;
 
   it('10: three tricks one after another; a wrong card is explained and only the right one goes on', async () => {
     const first = trick(['Herz-03', 'Truck05'], 'Stich eins');
@@ -342,7 +331,6 @@ describe('training, slice 3: exercises at the table', () => {
     await says('Beides geht.');
     await userEvent.click(await screen.findByRole('button', { name: 'Weiter' }));
     await reads('Zählen');
-    expect(ticked('Reihum')).toContain('✓');
     expect(server.actions()).toHaveLength(4);
   });
 
@@ -358,7 +346,7 @@ describe('training, slice 3: exercises at the table', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Behalten' }));
   }
 
-  it('11: keeping trumps 20 and 14 and discarding the queen of hearts passes, ticks and leads on', async () => {
+  it('11: keeping trumps 20 and 14 and discarding the queen of hearts passes and leads on', async () => {
     const server = fakeServer({
       cards, create: [keeping()], act: [
         exercise({ phase: 'discard', hand: hand('Herz-Dame', 'Karo-04'),
@@ -380,7 +368,6 @@ describe('training, slice 3: exercises at the table', () => {
     ]);
     await userEvent.click(screen.getByRole('button', { name: 'Weiter' }));
     await reads('Die höheren Spiele');
-    expect(ticked('Cego und der Leger')).toContain('✓');
   });
 
   it('12: a wrong choice shows Resi’s explanation and leaves the exercise as it was', async () => {
@@ -393,7 +380,6 @@ describe('training, slice 3: exercises at the table', () => {
     await says(why);
     expect(handNames()).toEqual(['Trumpf 20', 'Trumpf 14', 'Herz König']);
     expect(server.actions()).toHaveLength(1);
-    expect(localStorage.getItem('cego.training.read')).toBeNull();
   });
 
   it('15: each exercise keeps its own id across switching and reload', async () => {
@@ -440,7 +426,7 @@ describe('training, slice 4: first round, free round, hint', () => {
   const ask = () => userEvent.click(screen.getByRole('button', { name: 'Resi, was würdest du tun?' }));
   const move = (name: string) => ({ type: 'karte', card: id(name) });
 
-  it('13: guided round: the expected card is highlighted, at the end the settlement, the tick and the free round', async () => {
+  it('13: guided round: the expected card is highlighted, at the end the settlement and the free round', async () => {
     const lesson = (say: string, expected: object | null, done = false) =>
       ({ say, step: 1, steps: 11, done, expected: expected as never });
     const first = { ...game(playing([id('Gstiess'), id('Truck20')], {
@@ -462,7 +448,6 @@ describe('training, slice 4: first round, free round, hint', () => {
     const plaque = await screen.findByRole('dialog', { name: 'Rundenende' });
     expect(plaque.textContent).toContain('48 von 79 Punkten');
     expect(screen.queryByRole('button', { name: 'Nächste Runde' })).toBeNull();
-    expect(localStorage.getItem('cego.training.read')).toBe('[11]');
     await userEvent.click(within(plaque).getByRole('button', { name: 'Zur freien Runde' }));
     await atTable();
     expect(location.hash).toBe('#training/11/frei');
