@@ -1,6 +1,6 @@
 # multiplayer: status
 
-- Phase: Etappe 1 (Konten) gebaut und getestet, wartet auf OK für Push und Pull Request
+- Phase: Etappe 1 (Konten), Pull Request offen: https://github.com/nickreiter98/zego-game/pull/6 (main 63fa89d enthalten)
 - Geprüft: `./test.sh`, `./test_docker.sh` (Ports 8080/8443), `./infra/test.sh`; Konten-Ablauf im Browser
   (Desktop und 390 px)
 - Geändert an Bestehendem: Startseiten-Test erwartet jetzt auch Konto, Impressum, Datenschutz
