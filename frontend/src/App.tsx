@@ -10,7 +10,9 @@ import Lesson from './components/Lesson';
 import Quiz from './components/Quiz';
 import Stube from './components/Stube';
 import { QUIZZES } from './quizzes';
+import History from './tables/History';
 import Lobby from './tables/Lobby';
+import Ranking from './tables/Ranking';
 import Room from './tables/Room';
 
 const TABLES: Record<number, string> = { 2: 'stich', 5: 'leger', 11: 'runde' };
@@ -40,6 +42,8 @@ export default function App() {
 
   if (mode === 'spielen') return <Stube key="play" nav={nav} />;
   if (mode === 'lobby') return <Lobby />;
+  if (mode === 'historie') return <History />;
+  if (mode === 'rangliste') return <Ranking />;
   if (mode === 'tisch') return <Room key={number} code={number ?? ''} nav={nav} />;
   if (mode === 'konto') return <Konto />;
   if (mode === 'registrieren') return <Register />;
@@ -88,6 +92,7 @@ export default function App() {
       <a className="choice" href="#spielen"><b>Spielen</b><span>12 Runden gegen Resi, Bärbel und Xaver.</span></a>
       <a className="choice" href="#lobby"><b>Mit anderen</b><span>Online gegen Freunde, Bots füllen auf.</span></a>
       <a className="to-account" href="#konto">Konto: anmelden oder registrieren</a>
+      <a className="to-account" href="#rangliste">Rangliste</a>
       <Legal />
     </div>
   );

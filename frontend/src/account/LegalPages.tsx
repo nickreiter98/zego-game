@@ -31,6 +31,8 @@ export function Privacy() {
       <h2>Spiele mit anderen</h2>
       <p>Von Partien gegen andere speichern wir, wer mitgespielt hat, die Züge und die Ergebnisse (Art. 6
         Abs. 1 lit. b DSGVO). Löschst du dein Konto, bleiben die Partien ohne deinen Namen erhalten.</p>
+      <p>Die Rangliste ist öffentlich, auch ohne Anmeldung: Nutzername, Zahl der Partien, Siege, Runden und Punkte.
+        Aufgenommen wird, wer 24 Runden in Partien mit mindestens zwei Menschen gespielt hat.</p>
 
       <h2>Cookie</h2>
       <p>Nach dem Anmelden setzen wir ein Cookie, das dich 30 Tage angemeldet hält. Es ist technisch notwendig.

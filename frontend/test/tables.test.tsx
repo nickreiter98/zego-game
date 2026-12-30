@@ -199,3 +199,29 @@ describe('a table with others', () => {
     expect(stream.closed).toBe(true);
   });
 });
+
+describe('history and ranking', () => {
+  it('shows the ranking without signing in', async () => {
+    serve({ 'GET /api/ranking': [[200, { min_rounds: 24, players: [
+      { place: 1, name: 'Berta', games: 3, wins: 2, rounds: 28, points: 210, average: 7.5 }] }]] });
+    open('#rangliste');
+    const row = (await screen.findByRole('rowheader', { name: 'Berta' })).closest('tr')!;
+    expect(row.textContent).toBe('1Berta+7.5282 / 3');
+  });
+
+  it('lists your games with every round', async () => {
+    serve({ 'GET /api/history': [[200, [{
+      code: 'abc', finished_at: 1_800_000_000, rounds: 4, names: NAMES, totals: [30, -10, -10, -10], place: 1,
+      history: [{ round: 1, contract: 'Cego', declarer: 2, payments: [30, -10, -10, -10] }],
+    }]]] });
+    const user = open('#historie');
+    await user.click(await screen.findByText(/Platz 1 · \+30/));
+    expect(screen.getByRole('rowheader', { name: 'CegoBerta' })).toBeTruthy();
+  });
+
+  it('asks a stranger to sign in for the history', async () => {
+    serve({ 'GET /api/history': [[401, { detail: 'Bitte melde dich an' }]] });
+    open('#historie');
+    expect(await screen.findByText('Dafür brauchst du ein Konto.')).toBeTruthy();
+  });
+});

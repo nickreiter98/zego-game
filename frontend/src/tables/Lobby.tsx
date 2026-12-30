@@ -55,6 +55,7 @@ export default function Lobby() {
 
   return (
     <Frame title="Lobby">
+      <p><a href="#historie">Meine Partien</a> · <a href="#rangliste">Rangliste</a></p>
       {error && <p className="error" role="alert">{error}</p>}
       {!info ? <p>Einen Augenblick …</p> : info.mine
         ? <p className="note">Du sitzt schon an einem Tisch. <a href={`#tisch/${info.mine}`}>Zurück an deinen Tisch</a></p>

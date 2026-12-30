@@ -41,7 +41,7 @@ describe('training, slice 1', () => {
     render(<App />);
     // the two choices of the training, the lobby, account and legal pages (specs/multiplayer)
     expect(screen.getAllByRole('link').map((a) => a.getAttribute('href')))
-      .toEqual(['#training', '#spielen', '#lobby', '#konto', '#impressum', '#datenschutz']);
+      .toEqual(['#training', '#spielen', '#lobby', '#konto', '#rangliste', '#impressum', '#datenschutz']);
     expect(link(/^Training/)).toBeTruthy();
     expect(link(/^Spielen/)).toBeTruthy();
     await new Promise((done) => setTimeout(done, 20));

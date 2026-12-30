@@ -89,7 +89,7 @@ On AWS the database is on its own volume with daily snapshots and mail goes thro
 table is rebuilt from its secret seed and the moves. A clock task (`main.py`, twice a second) applies the turn
 limits and lets bots play for who is away. This needs **one server process**. The browser side is
 `frontend/src/tables/` (lobby, waiting room) and the live part of `useGame.ts`. Rules and API:
-`specs/multiplayer/spec.md`.
+`specs/multiplayer/spec.md`. History and ranking (`tables/records.py`) are computed from the stored results.
 
 ## Engine
 
@@ -111,7 +111,6 @@ Not built: penalties for violations, taking back the Halbe card, browsing old tr
 
 ## Next steps
 
-1. History and ranking.
-2. Stronger bots (they remember no played cards).
+1. Stronger bots (they remember no played cards).
 
 None of these should need changes to the rules engine.

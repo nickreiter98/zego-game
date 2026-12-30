@@ -44,6 +44,7 @@ def create_app(dist: Path = cego.ROOT / "frontend/dist", settings: Settings | No
     app.include_router(router)
     app.include_router(accounts.router)
     app.include_router(tables.router)
+    app.include_router(tables.records_router)
     app.mount("/cards", StaticFiles(directory=cego.ROOT / "assets/pixel_cards"), name="cards")
     if dist.is_dir():  # built frontend; in development Vite serves it
         app.mount("/", StaticFiles(directory=dist, html=True), name="frontend")

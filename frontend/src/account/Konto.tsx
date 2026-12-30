@@ -54,6 +54,7 @@ export default function Konto() {
     <Frame title={`Servus, ${profile.username}`}>
       {note && <p className="note" role="status">{note}</p>}
       <p>Angemeldet mit {profile.email}. <a href="#lobby">Zur Lobby: gegen andere spielen</a></p>
+      <p><a href="#historie">Meine Partien</a> · <a href="#rangliste">Rangliste</a></p>
 
       <h2>Anschrift</h2>
       <Form submit="Speichern" send={async (fields) => {

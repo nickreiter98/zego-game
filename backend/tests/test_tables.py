@@ -6,7 +6,7 @@ import pytest
 
 from app.bots import random_bot, smart_bot
 from app.cego import match as matches
-from app.tables import rotate, service
+from app.tables import records, rotate, service
 
 from test_accounts import FORM, PASSWORD, Server
 
@@ -369,3 +369,85 @@ def _seat_paths(view):
     if view["result"]:
         found |= {name for name in ("losers", "points_by_seat") if name in view["result"]}
     return found
+
+
+# --- stage 4: history and ranking ---
+
+
+def finish(room, code, players):
+    """Plays the game to its end."""
+    while True:
+        seen = play_round(code, players)
+        if seen["view"]["game_over"]:
+            return seen
+        for player in players:
+            player.post(f"tables/{code}/rounds", {"version": seen["version"]})
+
+
+def test_history_tells_each_player_their_own_game(room):
+    code, players = room.started("Anna", "Bert")
+    anna, bert = players
+    assert anna.get("history").json() == []  # a running game is not history yet
+    finish(room, code, players)
+    [mine] = anna.get("history").json()
+    [theirs] = bert.get("history").json()
+    assert mine["code"] == code and mine["rounds"] == 4 and len(mine["history"]) == 4
+    assert mine["names"] == ["Du", "Resi", "Bert", "Bärbel"] and theirs["names"] == ["Du", "Bärbel", "Anna", "Resi"]
+    assert mine["totals"] == anna.table(code)["view"]["totals"] and sum(mine["totals"]) == 0
+    assert theirs["totals"] == rotate.row(mine["totals"], 2)
+    assert mine["history"] == anna.table(code)["view"]["history"]
+    assert mine["place"] == 1 + sum(t > mine["totals"][0] for t in mine["totals"])
+    assert Player(room, "Carl").get("history").json() == []
+    assert room.client.get("/api/history").status_code == 401
+
+
+def seed_game(room, seats, per_round, rounds=12, status="finished"):
+    """A game straight into the database: seats {seat: player}, the same payments every round."""
+    number = room.count("tables")
+    code = f"g{number}"
+    with room.accounts.database.transaction() as db:
+        db.execute("INSERT INTO tables VALUES (?, NULL, 0, ?, ?, '1', 0, ?)", (code, rounds, status, number))
+        for seat, player in seats.items():
+            db.execute("INSERT INTO seats (code, seat, user_id) SELECT ?, ?, id FROM users WHERE username = ?",
+                       (code, seat, player.name))
+        for number in range(1, rounds + 1):
+            db.execute("INSERT INTO results VALUES (?, ?, 'Cego', 0, ?)", (code, number, json.dumps(per_round)))
+
+
+def test_ranking_counts_points_per_round_of_games_between_people(room):
+    anna, bert, carl = Player(room, "Anna"), Player(room, "Bert"), Player(room, "Carl")
+    seed_game(room, {0: anna, 2: bert}, [30, -10, -10, -10])
+    seed_game(room, {0: anna, 2: bert}, [-10, -10, 30, -10])
+    seed_game(room, {0: carl}, [30, -10, -10, -10], rounds=12)  # alone against bots: does not count
+    seed_game(room, {0: carl, 1: anna}, [30, -10, -10, -10], status="aborted")
+    answer = room.client.get("/api/ranking").json()  # public
+    assert answer["min_rounds"] == 24
+    assert answer["players"] == [
+        {"name": "Anna", "games": 2, "wins": 1, "rounds": 24, "points": 240, "average": 10.0, "place": 1},
+        {"name": "Bert", "games": 2, "wins": 1, "rounds": 24, "points": 240, "average": 10.0, "place": 1}]
+    assert "email" not in json.dumps(answer) and "example.com" not in json.dumps(answer)
+
+
+def test_ranking_needs_24_rounds_and_drops_deleted_and_blocked(room):
+    anna, bert = Player(room, "Anna"), Player(room, "Bert")
+    seed_game(room, {0: anna, 1: bert}, [30, -10, -10, -10])
+    assert records.ranking(room.accounts.database)["players"] == []
+    seed_game(room, {0: anna, 1: bert}, [30, -10, -10, -10])
+    assert [p["name"] for p in records.ranking(room.accounts.database)["players"]] == ["Anna", "Bert"]
+    room.accounts.block("Bert")
+    assert [p["name"] for p in records.ranking(room.accounts.database)["players"]] == ["Anna"]
+    anna.client.request("DELETE", "/api/me", json={"password": PASSWORD})
+    assert records.ranking(room.accounts.database)["players"] == []
+    # the games stay, without the name
+    with room.accounts.database.transaction() as db:
+        user_id = db.execute("SELECT id FROM users WHERE username = 'Bert'").fetchone()[0]
+    assert records.history(room.accounts.database, user_id)[0]["names"][3] == service.FORMER
+
+
+def test_leaving_does_not_escape_the_result(room):
+    code, players = room.started("Anna", "Bert")
+    anna, bert = players
+    assert bert.post(f"tables/{code}/leave").status_code == 204
+    finish(room, code, [anna])
+    [left] = bert.get("history").json()
+    assert left["code"] == code and left["names"][0] == "Du"

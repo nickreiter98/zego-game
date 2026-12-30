@@ -211,3 +211,24 @@ Lobby, Einladungslink, Warteraum, gemeinsames Spiel mit Live-Anzeige, Bots auf f
 | `POST /api/tables/{code}/actions`, `/rounds` | Zug, bereit für die nächste Runde |
 
 Die Version eines Tisches ist die Zahl der gespeicherten Züge. Der Startwert ist geheim.
+
+## 6. Etappe 4: Historie und Rangliste
+
+### Regeln
+- Historie (`#historie`, angemeldet): die eigenen letzten 50 beendeten Tische, jede Partie vom eigenen Sitz aus,
+  mit allen Runden. Abgebrochene Partien zählen nicht.
+- Rangliste (`#rangliste`, öffentlich): nur beendete Partien mit mindestens zwei Menschen; Rang nach Punkten je
+  Runde, ab 24 gewerteten Runden. Sieg ist der höchste Stand am Tisch, auch geteilt.
+- Wer eine Partie verlässt, bekommt trotzdem ihr Ergebnis: Der Bot spielt für diese Person weiter.
+- Gelöschte und gesperrte Konten stehen nicht in der Rangliste; in fremden Historien heißen Gelöschte
+  „Ehemaliger Spieler“.
+
+### API
+| Request | Ergebnis |
+|---|---|
+| `GET /api/history` | eigene Partien |
+| `GET /api/ranking` | `{min_rounds, players}`, ohne Anmeldung |
+
+### Grenze
+Niemand prüft, ob hinter zwei Konten zwei Menschen stehen. Wer sich selbst mit einem Zweitkonto gegenübersitzt,
+kann Punkte sammeln.

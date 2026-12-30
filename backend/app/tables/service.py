@@ -40,6 +40,12 @@ class Conflict(Exception):
     pass
 
 
+def seat_names(people):
+    """The names of all four seats from those of the people: {seat: name}. The bots fill the rest in order."""
+    bots = iter(BOT_NAMES)
+    return [people[n] if n in people else next(bots) for n in range(4)]
+
+
 class Seat:
     def __init__(self, user_id, name, now, gone=False):
         self.user_id, self.name, self.seen, self.gone = user_id, name, now, gone
@@ -311,10 +317,7 @@ class Tables:
     def _response(self, table, me, after):
         if table.match is None:
             raise Conflict("Das Spiel hat noch nicht begonnen")
-        names, bots = [], iter(BOT_NAMES)
-        for n in range(4):
-            names.append(table.seats[n].name if n in table.seats else next(bots))
-        names = rotate.row(names, me)
+        names = rotate.row(seat_names({n: s.name for n, s in table.seats.items()}), me)
         names[0] = "Du"
         return {
             "id": table.code, "version": table.version, "events": [], "status": table.status,
