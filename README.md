@@ -26,7 +26,8 @@ npm run dev        # http://localhost:5173
 ## Accounts
 
 Register, sign in and delete an account at `#konto` / `#registrieren`. With an account you play against each
-other at `#lobby`: open a table, send the invite link, bots take the free seats (`specs/multiplayer/spec.md`).
+other at `#lobby`: open a table, send the invite link, bots take the free seats. `#historie` lists your games,
+`#rangliste` is public (`specs/multiplayer/spec.md`).
 Locally the accounts are in `backend/data/cego.db` and no mail is sent: the
 confirmation and reset links appear in the server log.
 

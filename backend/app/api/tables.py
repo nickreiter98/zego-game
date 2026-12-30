@@ -8,7 +8,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
-from ..tables import service
+from ..tables import records, service
 from .accounts import COOKIE, json_only
 from .accounts import _call as _account_call
 from .routes import Action, Version
@@ -18,6 +18,7 @@ POLL_SECONDS = 0.5
 KEEPALIVE_SECONDS = 15
 
 router = APIRouter(prefix="/api/tables", dependencies=[Depends(json_only)])
+records_router = APIRouter(prefix="/api")
 
 
 class NewTable(BaseModel):
@@ -38,6 +39,17 @@ def _call(function, *args):
 
 def _tables(request):
     return request.app.state.tables
+
+
+@records_router.get("/history")
+def history(request: Request, user=Depends(member)):
+    return records.history(_tables(request).database, user["id"])
+
+
+@records_router.get("/ranking")
+def ranking(request: Request):
+    """Public: user names and results only."""
+    return records.ranking(_tables(request).database)
 
 
 @router.get("")

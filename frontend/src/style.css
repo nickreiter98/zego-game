@@ -494,3 +494,11 @@ figure th, figure td { padding: 4px 16px; border: 1px solid #fff4; }
 .open-tables { list-style: none; margin: 8px 0; }
 .open-tables li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 12px; margin: 6px 0; background: #fffaf0; border: 2px solid var(--brass); border-radius: 12px; }
 .away { padding: 0 6px; font-size: 11px; background: #2b180ccc; border-radius: 999px; font-style: italic; }
+
+/* --- history and ranking --- */
+.scores { width: 100%; border-collapse: collapse; font-size: 14px; }
+.scores th, .scores td { padding: 3px 4px; border-bottom: 1px solid #5c381f44; text-align: right; overflow-wrap: anywhere; }
+.scores th[scope="row"], .scores td:first-child { text-align: left; }
+.scores th small { display: block; font-weight: 400; opacity: .8; }
+.past { margin: 8px 0; }
+@media (max-width: 420px) { .scores { font-size: 11px; } .scores th, .scores td { padding: 2px 1px; } }
