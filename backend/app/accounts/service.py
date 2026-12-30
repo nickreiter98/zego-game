@@ -59,6 +59,7 @@ class Accounts:
         self.registrations = RateLimit(5, 3600)
         self.forgotten = RateLimit(5, 3600)
         self.failures = RateLimit(10, 900)
+        self.mails = RateLimit(3, 3600)  # per address, or anyone could flood a stranger's mailbox
 
     def _open(self):
         if self.mailer is None:
@@ -90,6 +91,7 @@ class Accounts:
         address = forms.address(form)
         if not form.get("accepted"):
             raise forms.Invalid("Bitte bestätige die Datenschutzerklärung")
+        self.mails.take(email)
         password_hash = _hasher.hash(password)  # before looking up the address: both ways take as long
         now = self.clock()
         with self.database.transaction() as db:
@@ -159,6 +161,7 @@ class Accounts:
         self._open()
         self.forgotten.take(ip)
         email = forms.email(email)
+        self.mails.take(email)  # for known and unknown addresses alike
         with self.database.transaction() as db:
             user = db.execute("SELECT id FROM users WHERE email = ? AND NOT blocked", (email,)).fetchone()
             if user is None:

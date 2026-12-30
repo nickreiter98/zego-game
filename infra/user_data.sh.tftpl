@@ -34,7 +34,40 @@ curl -fsSL --retry 5 -o /tmp/amazon-ssm-agent.deb \
 dpkg -i /tmp/amazon-ssm-agent.deb
 systemctl enable --now amazon-ssm-agent docker
 
+# The accounts live on their own volume, which outlives this server. It is attached after the start.
+data=/dev/disk/by-id/nvme-Amazon_Elastic_Block_Store_${data_volume}
+for i in $(seq 120); do
+    [ -e "$data" ] && break
+    [ "$i" != 120 ]
+    sleep 5
+done
+found=0
+blkid -p "$data" >/dev/null || found=$?
+case $found in
+    0) ;;                                 # it holds a file system: keep it
+    2) mkfs.ext4 -L cego-data "$data" ;;  # a new, empty volume
+    *) exit 1 ;;
+esac
+mkdir -p /data
+echo "$data /data ext4 defaults,nofail 0 2" >>/etc/fstab
+mount /data
+# Without the volume Docker stays down, instead of starting with an empty database.
+mkdir -p /etc/systemd/system/docker.service.d
+printf '[Unit]\nRequiresMountsFor=/data\n' >/etc/systemd/system/docker.service.d/cego-data.conf
+systemctl daemon-reload
+# The container runs as nobody and gets only this folder; the settings beside it belong to root.
+mkdir -p /data/app
+chown 65534:65534 /data/app
+
 git clone --branch main "${repo_url}" /opt/cego
 cd /opt/cego
-echo "DOMAIN=${domain}" >.env
+cat >.env <<ENV
+DOMAIN=${domain}
+DATA_DIR=/data/app
+CEGO_BASE_URL=https://${domain}
+CEGO_MAIL_FROM=${mail_from}
+AWS_DEFAULT_REGION=${region}
+ENV
+# Set by registration.sh; without it there is no registration.
+[ ! -f /data/mail.env ] || cat /data/mail.env >>.env
 docker compose up -d --build

@@ -9,6 +9,26 @@ mock_provider "aws" {
   mock_data "aws_vpc" {
     defaults = { id = "vpc-default" }
   }
+  mock_data "aws_caller_identity" {
+    defaults = { account_id = "123456789012" }
+  }
+}
+
+override_resource {
+  target = aws_ebs_volume.data
+  values = { id = "vol-0abc" }
+}
+
+override_resource {
+  target = aws_iam_role.snapshots
+  values = { arn = "arn:aws:iam::123456789012:role/cego-snapshots" }
+}
+
+override_resource {
+  target = aws_sesv2_email_identity.cego
+  values = {
+    dkim_signing_attributes = { tokens = ["aaa", "bbb", "ccc"] }
+  }
 }
 
 override_resource {
@@ -105,6 +125,74 @@ run "example_3_dns" {
   assert {
     condition     = aws_eip_association.cego.allocation_id == aws_eip.cego.id && aws_eip_association.cego.instance_id == aws_instance.cego.id
     error_message = "the Elastic IP must be attached to the instance"
+  }
+}
+
+run "stage_2_data_volume" {
+  command = apply
+
+  assert {
+    condition = (
+      aws_ebs_volume.data.encrypted && aws_ebs_volume.data.type == "gp3" &&
+      aws_ebs_volume.data.availability_zone == aws_instance.cego.availability_zone
+    )
+    error_message = "the data volume must be encrypted and in the zone of the server"
+  }
+  assert {
+    condition = (
+      aws_volume_attachment.data.volume_id == aws_ebs_volume.data.id &&
+      aws_volume_attachment.data.instance_id == aws_instance.cego.id &&
+      aws_volume_attachment.data.stop_instance_before_detaching
+    )
+    error_message = "the volume must be attached, and detached only from a stopped server"
+  }
+  assert {
+    condition = (
+      aws_dlm_lifecycle_policy.data.policy_details[0].target_tags["Backup"] == aws_ebs_volume.data.tags["Backup"] &&
+      aws_dlm_lifecycle_policy.data.policy_details[0].schedule[0].retain_rule[0].count == 7 &&
+      aws_dlm_lifecycle_policy.data.state == "ENABLED"
+    )
+    error_message = "seven daily snapshots of the data volume"
+  }
+  assert {
+    condition     = strcontains(aws_instance.cego.user_data, "nvme-Amazon_Elastic_Block_Store_vol0abc")
+    error_message = "the start script must mount this volume"
+  }
+}
+
+run "stage_2_mail" {
+  command = apply
+
+  assert {
+    condition     = aws_sesv2_email_identity.cego.email_identity == "cego.nick-reiter-consulting.de"
+    error_message = "SES sends for the game's own name"
+  }
+  assert {
+    condition = [for r in aws_route53_record.dkim : r.name] == [
+      for t in ["aaa", "bbb", "ccc"] : "${t}._domainkey.cego.nick-reiter-consulting.de"
+    ]
+    error_message = "three DKIM records below cego"
+  }
+  assert {
+    condition     = aws_route53_record.dmarc.name == "_dmarc.cego.nick-reiter-consulting.de"
+    error_message = "DMARC belongs to cego, not to the whole domain"
+  }
+  assert {
+    condition = jsondecode(aws_iam_role_policy.send_mail.policy).Statement == [{
+      Effect    = "Allow"
+      Action    = "ses:SendEmail"
+      Resource  = "arn:aws:ses:eu-central-1:123456789012:identity/*"
+      Condition = { StringEquals = { "ses:FromAddress" = "noreply@cego.nick-reiter-consulting.de" } }
+    }]
+    error_message = "the server may only send mail, and only as noreply"
+  }
+  assert {
+    condition     = aws_iam_role_policy_attachment.snapshots.policy_arn == "arn:aws:iam::aws:policy/service-role/AWSDataLifecycleManagerServiceRole"
+    error_message = "snapshot role"
+  }
+  assert {
+    condition     = aws_instance.cego.metadata_options[0].http_put_response_hop_limit == 2
+    error_message = "the container must reach the instance role"
   }
 }
 

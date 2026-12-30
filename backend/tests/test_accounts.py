@@ -239,9 +239,23 @@ def test_13_rate_limits(server):
     for _ in range(10):
         assert server.login(password="falsch-falsch").status_code == 401
     assert server.login().status_code == 429
-    for _ in range(5):
-        assert server.post("auth/forgot", {"email": "a@example.com"}).status_code == 202
+    for n in range(5):
+        assert server.post("auth/forgot", {"email": f"{n}@example.com"}).status_code == 202
     assert server.post("auth/forgot", {"email": "a@example.com"}).status_code == 429
+
+
+def test_13_mails_per_address_are_limited(server):
+    """Also when the requests come from many addresses; known and unknown ones read the same."""
+    server.account()  # one mail
+    ip = iter(range(100))
+    for email, allowed in ((FORM["email"], 2), ("niemand@example.com", 3)):
+        answers = [_from(server, f"10.0.0.{next(ip)}", email) for _ in range(allowed + 1)]
+        assert answers == [202] * allowed + [429]
+
+
+def _from(server, ip, email):
+    client = TestClient(server.app, client=(ip, 1234))
+    return client.post("/api/auth/forgot", json={"email": email}).status_code
 
 
 def test_14_closed_without_mailer(tmp_path):

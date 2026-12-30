@@ -130,3 +130,40 @@ Tabellen: `users`, `sessions`, `email_tokens`, `held_names`. Tokens liegen nur a
 
 Für Etappe 2: Mails außerhalb der Anfrage verschicken, sonst verrät die Antwortzeit von „Passwort vergessen“
 bekannte Adressen.
+
+## 4. Etappe 2: Betrieb
+
+### Umfang
+Konten auf eigenem Volume mit Sicherungen, echter Mailversand, Schalter für die Registrierung.
+
+**Nicht-Ziele:** SES-Produktivzugang beantragen (von Hand), Überwachung, automatisches Deployment,
+Wiederherstellung automatisieren.
+
+### Regeln
+- Die Datenbank liegt auf einem verschlüsselten 1-GB-EBS-Volume in `eu-central-1c` (`prevent_destroy`).
+  Täglich ein Snapshot, sieben werden behalten.
+- Ein neuer Server bekommt das Volume zurück und formatiert es nie, wenn schon ein Dateisystem darauf ist.
+  Ohne Volume startet Docker nicht, statt mit leerer Datenbank zu laufen.
+- Der Container sieht nur `/data/app`; `/data/mail.env` daneben gehört root.
+- Mails über SES von `noreply@cego.nick-reiter-consulting.de` (DKIM, DMARC). Die Server-Rolle darf nur senden,
+  nur mit diesem Absender.
+- Mails gehen nach der Antwort raus. Je Adresse höchstens 3 Mails pro Stunde.
+- Die Registrierung ist zu, bis `infra/registration.sh open` läuft. Das Skript verweigert das, solange die
+  Rechtsseiten Platzhalter enthalten.
+- Aktiviert wird nur aus `main`: erst mergen, dann `terraform apply`.
+
+### Akzeptanzbeispiele
+| # | Gegeben / Wenn / Dann |
+|---|---|
+| 1 | Neues Volume / erster Start / formatiert, unter `/data` eingehängt, Registrierung zu. |
+| 2 | Volume mit Daten / neuer Server / eingehängt, nicht formatiert, Konten noch da. |
+| 3 | Volume fehlt oder unlesbar / Start / Abbruch, nichts formatiert, keine App. |
+| 4 | Plan / Volume, Anhang, Snapshot-Regel, SES-Identität, DKIM, DMARC, Senderecht wie oben; IP und `cego`-Eintrag unverändert. |
+| 5 | `CEGO_MAILER=ses` / Registrieren / Antwort sofort, Mail über SES; schlägt SES fehl, steht es im Log. |
+| 6 | Platzhalter in den Rechtsseiten / `registration.sh open` / Abbruch mit Meldung. |
+| 7 | SES-Sandbox / `registration.sh open` / Warnung. |
+| 8 | Live / `smoke.sh` / App antwortet, Datenbank erreichbar, Domain bei SES bestätigt, Server in SSM. |
+
+### Grenzen
+- Ein neuer Server bedeutet einige Minuten Ausfall, laufende Spiele sind weg, Caddy holt ein neues Zertifikat.
+- Die Wiederherstellung aus einem Snapshot (README) ist nicht erprobt.
