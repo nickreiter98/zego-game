@@ -3,6 +3,12 @@ variable "region" {
   default = "eu-central-1"
 }
 
+variable "availability_zone" {
+  description = "Zone of the server and its data volume; the volume cannot move"
+  type        = string
+  default     = "eu-central-1c"
+}
+
 variable "instance_type" {
   description = "ARM64 instance size"
   type        = string

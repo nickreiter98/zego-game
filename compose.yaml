@@ -5,8 +5,10 @@ services:
     environment:
       CEGO_BASE_URL: ${CEGO_BASE_URL:-http://localhost}
       CEGO_MAILER: ${CEGO_MAILER:-off}
+      CEGO_MAIL_FROM: ${CEGO_MAIL_FROM:-}
+      AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION:-eu-central-1}
     volumes:
-      - cego_data:/data
+      - ${DATA_DIR:-cego_data}:/data  # on the AWS server: the folder on the data volume
 
   caddy:
     image: caddy:2

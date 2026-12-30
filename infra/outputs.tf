@@ -10,6 +10,10 @@ output "url" {
   value = "https://${var.domain}"
 }
 
+output "data_volume_id" {
+  value = aws_ebs_volume.data.id
+}
+
 output "region" {
   value = var.region
 }

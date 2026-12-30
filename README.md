@@ -33,13 +33,14 @@ confirmation and reset links appear in the server log.
 |---|---|
 | `CEGO_DB` | database file |
 | `CEGO_BASE_URL` | address used in mail links |
-| `CEGO_MAILER` | `log` (default locally) or `off` (default in the container): no registration |
+| `CEGO_MAILER` | `log` (default locally), `ses` (AWS), or `off` (default in the container): no registration |
+| `CEGO_MAIL_FROM` | sender address for `ses` |
 
 Block an account with `python -m app.accounts.admin block <name>` (in Docker:
 `docker compose exec cego .venv/bin/python -m app.accounts.admin block <name>`).
 
-Keep `CEGO_MAILER=off` on the public server: real mail and a backed-up data volume are still missing, and
-`#impressum` and `#datenschutz` contain placeholders to fill in.
+`#impressum` and `#datenschutz` contain placeholders in square brackets; fill them in before opening
+registration.
 
 ## Deployment (Docker)
 
@@ -56,20 +57,29 @@ Locally the same command serves the game at http://localhost (with Colima: `coli
 
 ## Deployment (AWS)
 
-Terraform in `infra/` creates one `t4g.micro` (Debian, ARM64) in eu-central-1 and points `cego.nick-reiter-consulting.de` to it, about 11.50 USD/month without VAT. You need Terraform, the AWS CLI and credentials for the account that holds the zone.
+Terraform in `infra/` creates one `t4g.micro` (Debian, ARM64) in eu-central-1 and points `cego.nick-reiter-consulting.de` to it, about 11.60 USD/month without VAT. You need Terraform, the AWS CLI and credentials for the account that holds the zone.
+
+Run these from `main` only: the server builds what is on `main`, and the Terraform state is in that checkout.
 
 ```sh
 terraform -chdir=infra init && terraform -chdir=infra apply
 ./infra/smoke.sh      # live check, after the first boot (several minutes)
 ./infra/deploy.sh     # update the server to the current main
-terraform -chdir=infra destroy
 ```
 
 - HTTPS only: port 80 is closed, so an explicit `http://` link does not load.
 - No SSH. Admin with `aws ssm start-session --target <instance_id>`; first boot log: `/var/log/cloud-init-output.log`.
 - The server builds what is on `main` of the public repository.
 - The Terraform state is a local file in `infra/`; keep it, without it Terraform no longer knows the server.
-- `destroy` deletes the `cego` record; the value it had before is not restored.
+- `terraform destroy` stops at the data volume, which is protected. `terraform -chdir=infra state rm aws_ebs_volume.data` keeps the volume and lets the rest be destroyed. `destroy` deletes the `cego` record; the value it had before is not restored.
+
+### Accounts on the server
+
+- The accounts are on their own 1 GB volume, which a replaced server gets back. A snapshot is taken daily at about 03:00 UTC and seven are kept.
+- Mail goes through SES as `noreply@cego.nick-reiter-consulting.de`. A new AWS account is in the SES sandbox (mail only to verified addresses): request production access once in the SES console, region eu-central-1.
+- Registration is closed until `./infra/registration.sh open`; it refuses while the legal pages have placeholders. `./infra/registration.sh close` closes it again. The choice survives a new server.
+- Block an account: `aws ssm start-session --target <instance_id>`, then `cd /opt/cego && sudo docker compose exec cego .venv/bin/python -m app.accounts.admin block <name>`.
+- Restore from a snapshot (not tried yet): create a volume from it in `eu-central-1c` with the tags `Name=cego-data` and `Backup=cego-data`, then `terraform -chdir=infra state rm aws_ebs_volume.data`, `terraform -chdir=infra import aws_ebs_volume.data <vol-id>` and `terraform -chdir=infra apply`. Delete the old volume by hand.
 
 ## Training
 

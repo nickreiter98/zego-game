@@ -76,6 +76,9 @@ session and mail tokens are random and stored as SHA-256 hashes. Changes are acc
 foreign page cannot send. The database is created on first use, so solo play and training never touch it.
 The pages are in `frontend/src/account/`. Games do not know about accounts yet.
 
+On AWS the database is on its own volume with daily snapshots and mail goes through SES
+(`infra/data.tf`, `infra/mail.tf`).
+
 ## Engine
 
 | Module in `cego/` | Content |
@@ -96,9 +99,8 @@ Not built: penalties for violations, taking back the Halbe card, browsing old tr
 
 ## Next steps
 
-1. Operation: own data volume with snapshots, mail through SES.
-2. Play against each other: lobby, invite link, seats, push by server-sent events.
-3. History and ranking.
-4. Stronger bots (they remember no played cards).
+1. Play against each other: lobby, invite link, seats, push by server-sent events.
+2. History and ranking.
+3. Stronger bots (they remember no played cards).
 
 None of these should need changes to the rules engine.

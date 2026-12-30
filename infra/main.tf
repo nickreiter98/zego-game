@@ -85,6 +85,7 @@ resource "aws_eip" "cego" {
 resource "aws_instance" "cego" {
   ami                    = data.aws_ami.debian.id
   instance_type          = var.instance_type
+  availability_zone      = var.availability_zone # where the data volume is
   vpc_security_group_ids = [aws_security_group.cego.id]
   iam_instance_profile   = aws_iam_instance_profile.cego.name
   # Internet access until the Elastic IP is attached.
@@ -95,11 +96,16 @@ resource "aws_instance" "cego" {
     repo_url  = var.repo_url
     region    = var.region
     public_ip = aws_eip.cego.public_ip
+    # The name under which the data volume shows up, and the sender of the mails.
+    data_volume = replace(aws_ebs_volume.data.id, "-", "")
+    mail_from   = local.mail_from
   })
   user_data_replace_on_change = true
 
   metadata_options {
     http_tokens = "required"
+    # The app runs in a container, one hop further, and needs the role to send mail.
+    http_put_response_hop_limit = 2
   }
 
   root_block_device {

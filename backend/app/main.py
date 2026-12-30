@@ -16,7 +16,8 @@ def create_app(dist: Path = cego.ROOT / "frontend/dist", settings: Settings | No
     settings = settings or Settings.from_env()
     app = FastAPI()
     app.state.settings = settings
-    app.state.accounts = Accounts(Database(settings.db), make_mailer(settings.mailer), settings.base_url)
+    app.state.accounts = Accounts(Database(settings.db), make_mailer(settings.mailer, settings.mail_from),
+                                  settings.base_url)
     app.include_router(router)
     app.include_router(accounts.router)
     app.mount("/cards", StaticFiles(directory=cego.ROOT / "assets/pixel_cards"), name="cards")
