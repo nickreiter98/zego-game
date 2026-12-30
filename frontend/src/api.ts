@@ -37,7 +37,7 @@ export type Card = { id: number; name: string; img: string };
 
 export const NAMES = ['Du', 'Resi', 'Bärbel', 'Xaver'];  // counter-clockwise: you, right, top, left
 
-const OFFLINE = 'Der Server antwortet nicht. Läuft das Backend?';
+export const OFFLINE = 'Der Server antwortet nicht. Läuft das Backend?';
 
 export class ApiError extends Error {
   constructor(message: string, readonly status = 0) { super(message); }

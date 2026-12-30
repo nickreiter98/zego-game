@@ -2,7 +2,12 @@
 name = "cego-backend"
 version = "0.0.0"
 requires-python = ">=3.13"
-dependencies = ["fastapi", "uvicorn"]
+dependencies = [
+    "argon2-cffi>=25.1.0",
+    "email-validator>=2.4.0",
+    "fastapi",
+    "uvicorn",
+]
 
 [dependency-groups]
 dev = ["pytest", "httpx"]

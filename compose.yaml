@@ -2,6 +2,11 @@ services:
   cego:
     build: .
     restart: unless-stopped
+    environment:
+      CEGO_BASE_URL: ${CEGO_BASE_URL:-http://localhost}
+      CEGO_MAILER: ${CEGO_MAILER:-off}
+    volumes:
+      - cego_data:/data
 
   caddy:
     image: caddy:2
@@ -20,5 +25,6 @@ services:
       - caddy_config:/config
 
 volumes:
+  cego_data:
   caddy_data:
   caddy_config:
