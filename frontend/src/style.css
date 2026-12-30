@@ -467,3 +467,23 @@ figure th, figure td { padding: 4px 16px; border: 1px solid #fff4; }
 .card.marked, button.marked { outline: 3px solid #5fe08a; outline-offset: 2px; box-shadow: 0 0 16px #5fe08a; }
 .card.marked { translate: 0 calc(var(--cw) * -.2); }
 .prompt .to-chapter { color: inherit; }
+
+/* --- accounts and legal pages --- */
+.account { display: flex; justify-content: center; padding: 18px; }
+.account .page { width: min(520px, 100%); font-size: 16px; }
+.account a { color: #8f1812; }
+.account h2 { font: 700 21px Luminari, var(--serif); color: #8f1812; margin: 22px 0 8px; }
+.account p { margin: 8px 0; }
+.account form { display: flex; flex-direction: column; gap: 10px; margin: 8px 0 14px; }
+.field { display: flex; flex-direction: column; gap: 2px; }
+.field input { font: 16px var(--serif); color: #2b180c; background: #fffaf0; border: 2px solid var(--brass); border-radius: 8px; padding: 7px 10px; }
+.check { display: flex; align-items: flex-start; gap: 8px; }
+.check input { margin-top: 4px; }
+.account .trap { position: absolute; left: -9999px; }
+.account .error { color: #fff6e4; background: #7d1a14; padding: 6px 10px; border-radius: 8px; }
+.account .note { background: #ffe39a; padding: 6px 10px; border-radius: 8px; }
+.account summary { cursor: pointer; color: #8f1812; }
+.account footer { margin-top: 24px; }
+.legal { font-size: 13px; text-align: center; }
+.start .legal a, .start .to-account { color: var(--cream); }
+@media (max-width: 860px) { .account { padding: 8px; } }

@@ -10,3 +10,4 @@ infra/.terraform/
 *.tfstate.*
 .terraform.tfstate.lock.info
 *.tfplan
+backend/data/

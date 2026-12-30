@@ -1,11 +1,11 @@
 #!/bin/sh
-# Acceptance examples 1-7 of specs/docker/spec.md. Needs a running Docker.
+# Acceptance examples 1-7 of specs/docker/spec.md, and accounts (specs/multiplayer). Needs a running Docker.
 # Ports: HTTP_PORT (default 80) and HTTPS_PORT (default 443).
 # Uses its own compose project and ignores .env, so a deployment is never touched.
 set -u
 cd "$(dirname "$0")"
 export HTTP_PORT="${HTTP_PORT:-80}" HTTPS_PORT="${HTTPS_PORT:-443}"
-unset DOMAIN
+unset DOMAIN CEGO_MAILER CEGO_BASE_URL
 HTTP="http://localhost:$HTTP_PORT"
 HTTPS="https://localhost:$HTTPS_PORT"
 TMP=$(mktemp -d)
@@ -95,6 +95,19 @@ test_7_https_on_localhost() {
     case $redirect in 30[18]" https://localhost"*) ;; *) return 1 ;; esac
 }
 
+test_8_accounts() {
+    form='{"username":"Docker","email":"docker@example.com","password":"sehr-geheim-123","first_name":"a","last_name":"b","street":"c","house_number":"1","postal_code":"12345","city":"d","country":"DE","accepted":true}'
+    register() { status -X POST -H 'Content-Type: application/json' -d "$form" "$HTTP/api/auth/register"; }
+    wait_for "$HTTP/" || return 1
+    closed=$(register); echo "without mailer: $closed"
+    [ "$closed" = 503 ] || return 1
+    CEGO_MAILER=log compose up -d || return 1
+    for _ in $(seq 30); do open=$(register); case $open in 000 | 502) sleep 1 ;; *) break ;; esac; done
+    echo "with log mailer: $open"
+    # The database is written as nobody, and the mail shows up in the log.
+    [ "$open" = 202 ] && compose logs cego | grep -q '#bestaetigen/'
+}
+
 check "1 up, cego healthy" test_1_up_and_healthy
 [ "$failed" = 0 ] || { compose logs --tail 20; exit 1; }
 check "2 start page and linked files" test_2_start_page_and_linked_files
@@ -102,5 +115,6 @@ check "3 54 cards, images, new game" test_3_cards_images_new_game
 check "4 404 as JSON" test_4_not_found
 check "5 port 8000 not published" test_5_port_8000_not_published
 check "6 app not root" test_6_not_root
+check "8 accounts closed by default, open with a mailer" test_8_accounts
 check "7 HTTPS and redirect" test_7_https_on_localhost
 exit $failed

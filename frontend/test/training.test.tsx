@@ -39,7 +39,9 @@ describe('training, slice 1', () => {
     const server = fakeServer({ cards });
     location.hash = '';
     render(<App />);
-    expect(screen.getAllByRole('link')).toHaveLength(2);
+    // two choices, then account and legal pages (specs/multiplayer)
+    expect(screen.getAllByRole('link').map((a) => a.getAttribute('href')))
+      .toEqual(['#training', '#spielen', '#konto', '#impressum', '#datenschutz']);
     expect(link(/^Training/)).toBeTruthy();
     expect(link(/^Spielen/)).toBeTruthy();
     await new Promise((done) => setTimeout(done, 20));

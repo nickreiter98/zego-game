@@ -11,8 +11,7 @@ Backend (Python 3.13 or newer, [uv](https://docs.astral.sh/uv/)):
 
 ```sh
 cd backend
-uv venv
-uv pip install fastapi uvicorn pytest httpx
+uv sync
 .venv/bin/uvicorn app.main:app --reload
 ```
 
@@ -24,6 +23,24 @@ npm install
 npm run dev        # http://localhost:5173
 ```
 
+## Accounts
+
+Register, sign in and delete an account at `#konto` / `#registrieren`; playing against each other comes later
+(`specs/multiplayer/spec.md`). Locally the accounts are in `backend/data/cego.db` and no mail is sent: the
+confirmation and reset links appear in the server log.
+
+| Variable | Meaning |
+|---|---|
+| `CEGO_DB` | database file |
+| `CEGO_BASE_URL` | address used in mail links |
+| `CEGO_MAILER` | `log` (default locally) or `off` (default in the container): no registration |
+
+Block an account with `python -m app.accounts.admin block <name>` (in Docker:
+`docker compose exec cego .venv/bin/python -m app.accounts.admin block <name>`).
+
+Keep `CEGO_MAILER=off` on the public server: real mail and a backed-up data volume are still missing, and
+`#impressum` and `#datenschutz` contain placeholders to fill in.
+
 ## Deployment (Docker)
 
 On the server (Docker with Compose, ports 80 and 443 open):
@@ -33,7 +50,7 @@ On the server (Docker with Compose, ports 80 and 443 open):
 3. `docker compose up -d --build`
 
 Caddy gets and renews the certificate itself. Update with `git pull && docker compose up -d --build`.
-Games live in memory: a restart ends running games. There is no login.
+Games live in memory: a restart ends running games. Accounts are kept in the volume `cego_data`.
 
 Locally the same command serves the game at http://localhost (with Colima: `colima start` first).
 

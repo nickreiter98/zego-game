@@ -1,5 +1,10 @@
-// Start page, play and training. The address (#spielen, #training/4) says where we are.
+// Start page, play, training and account. The address (#spielen, #training/4, #konto) says where we are.
 import { useEffect, useState } from 'react';
+import { Legal } from './account/Frame';
+import Konto from './account/Konto';
+import { Imprint, Privacy } from './account/LegalPages';
+import { Confirm, Forgot, NewPassword } from './account/Links';
+import Register from './account/Register';
 import { CHAPTERS } from './chapters';
 import Lesson from './components/Lesson';
 import Quiz from './components/Quiz';
@@ -32,6 +37,13 @@ export default function App() {
   );
 
   if (mode === 'spielen') return <Stube key="play" nav={nav} />;
+  if (mode === 'konto') return <Konto />;
+  if (mode === 'registrieren') return <Register />;
+  if (mode === 'bestaetigen') return <Confirm key={number} token={number ?? ''} />;
+  if (mode === 'passwort-vergessen') return <Forgot />;
+  if (mode === 'passwort-neu') return <NewPassword key={number} token={number ?? ''} />;
+  if (mode === 'impressum') return <Imprint />;
+  if (mode === 'datenschutz') return <Privacy />;
   if (mode === 'training') {
     // Exercises live at #training/N/uebung: a quiz in the book, or the table.
     const table = TABLES[chapter];
@@ -70,6 +82,8 @@ export default function App() {
       <p>Schwarzwälder Stube</p>
       <a className="choice" href="#training"><b>Training</b><span>Resi bringt dir das Spiel bei.</span></a>
       <a className="choice" href="#spielen"><b>Spielen</b><span>12 Runden gegen Resi, Bärbel und Xaver.</span></a>
+      <a className="to-account" href="#konto">Konto: anmelden oder registrieren</a>
+      <Legal />
     </div>
   );
 }

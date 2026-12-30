@@ -8,10 +8,12 @@ Goal: play Cego in the browser against three computer players, later with friend
 frontend/  React + Vite + TypeScript     shows views, sends actions
     │      HTTP/JSON
 backend/app/
-  api/     routes, request schema, error codes
-  games/   games, seats, storage (in memory)
-  bots/    computer players
-  cego/    pure rules engine, no web code
+  api/      routes, request schema, error codes
+  accounts/ registration, sessions, mail links
+  games/    games, seats, storage (in memory)
+  bots/     computer players
+  cego/     pure rules engine, no web code
+  db/       SQLite, accounts only so far
 ```
 
 Each layer only uses the ones below it.
@@ -67,6 +69,13 @@ The view holds only what the seat may see: its hand, hand sizes, `dealer`, `vorh
 `contract`, `shown` (cards laid open and still in the hand), `laid_open` (also those already played), `open_hand`, `trick`, `last_trick`, `tricks_won`, `result`
 (per kind of contract, always with `payments` per seat), `round`, `totals`, `history` and `game_over`.
 
+## Accounts
+
+`specs/multiplayer/spec.md` has the rules and the API (`/api/auth/*`, `/api/me`). Passwords are Argon2id hashes;
+session and mail tokens are random and stored as SHA-256 hashes. Changes are accepted as JSON only, which a
+foreign page cannot send. The database is created on first use, so solo play and training never touch it.
+The pages are in `frontend/src/account/`. Games do not know about accounts yet.
+
 ## Engine
 
 | Module in `cego/` | Content |
@@ -82,12 +91,14 @@ The view holds only what the seat may see: its hand, hand sizes, `dealer`, `vorh
 
 The complete rules of [regeln-simonswald.md](regeln-simonswald.md), including its marked assumptions, are playable against three computer players.
 Games live in memory: a server restart loses them. The browser keeps the game id for the tab, so a reload resumes.
+Accounts can be created; nobody plays with them yet.
 Not built: penalties for violations, taking back the Halbe card, browsing old tricks beyond the last one.
 
 ## Next steps
 
-1. Stronger bots (they remember no played cards).
-2. Play with friends: WebSocket push, lobby, invite link, seat tokens.
-3. A database behind `games/`.
+1. Operation: own data volume with snapshots, mail through SES.
+2. Play against each other: lobby, invite link, seats, push by server-sent events.
+3. History and ranking.
+4. Stronger bots (they remember no played cards).
 
 None of these should need changes to the rules engine.
