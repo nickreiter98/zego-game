@@ -19,7 +19,7 @@ if [ "$mailer" = ses ]; then
     [ "$production" = True ] ||
         echo "registration: SES is in the sandbox, mail only reaches verified addresses" >&2
     # Not with a privacy policy that still has [placeholders].
-    guard="if grep -qF '[' frontend/src/account/LegalPages.tsx; then echo fill in the legal pages first >&2; exit 1; fi; "
+    guard="if grep -qE '[[][A-Z]' frontend/src/account/LegalPages.tsx; then echo fill in the legal pages first >&2; exit 1; fi; "
 fi
 
 remote "set -e; export HOME=/root; cd /opt/cego; ${guard}mountpoint -q /data; echo CEGO_MAILER=$mailer >/data/mail.env; sed -i /^CEGO_MAILER=/d .env; cat /data/mail.env >>.env; docker compose up -d"

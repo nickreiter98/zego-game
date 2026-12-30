@@ -187,6 +187,15 @@ test_registration_switch() {
     echo "$out" | grep -q usage && ! grep -q send-command "$TMP/calls"
 }
 
+# The pattern of registration.sh against the real legal pages: drafts are caught, filled-in pages are not.
+test_placeholder_guard() {
+    pattern=$(sed -n "s/.*grep -qE '\([^']*\)' frontend.*/\1/p" "$INFRA/registration.sh")
+    pages="$INFRA/../frontend/src/account/LegalPages.tsx"
+    [ -n "$pattern" ] || { echo "no pattern"; return 1; }
+    printf '<p>[Kontaktadresse]</p>' | grep -qE "$pattern" || return 1
+    ! sed 's/\[[A-Z][^]]*\]/filled in/g' "$pages" | grep -E "$pattern"
+}
+
 check "fmt, init, validate" test_tf_files
 check "1-4 terraform test (mocked AWS)" terraform test -no-color
 check "2 no other access" test_2_no_other_access
@@ -200,4 +209,5 @@ check "5 smoke.sh fails with a message" test_5_smoke_fails_with_message
 check "6 deploy.sh updates" test_6_update
 check "6 deploy.sh failures" test_6_update_failures
 check "registration.sh open and close" test_registration_switch
+check "registration.sh placeholder guard" test_placeholder_guard
 exit $failed

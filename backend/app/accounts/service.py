@@ -81,7 +81,6 @@ class Accounts:
 
     def register(self, form, ip):
         self._open()
-        self.registrations.take(ip)
         if form.get("website"):  # the honeypot: only bots fill it
             return
         name = forms.username(form.get("username", ""))
@@ -91,7 +90,7 @@ class Accounts:
         address = forms.address(form)
         if not form.get("accepted"):
             raise forms.Invalid("Bitte bestätige die Datenschutzerklärung")
-        self.mails.take(email)
+        self.registrations.take(ip)  # from here on it costs: typos do not count against the limit
         password_hash = _hasher.hash(password)  # before looking up the address: both ways take as long
         now = self.clock()
         with self.database.transaction() as db:
@@ -100,6 +99,7 @@ class Accounts:
             if (db.execute("SELECT 1 FROM users WHERE username_key = ?", (key,)).fetchone()
                     or db.execute("SELECT 1 FROM held_names WHERE username_key = ?", (key,)).fetchone()):
                 raise Taken("Dieser Nutzername ist schon vergeben")
+            self.mails.take(email)  # both ways below send one
             if db.execute("SELECT 1 FROM users WHERE email = ?", (email,)).fetchone():
                 # As if a new account held the name, or a second try would tell that the address is known.
                 db.execute("INSERT INTO held_names VALUES (?, ?)", (key, now + UNVERIFIED_SECONDS))

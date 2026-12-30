@@ -244,6 +244,15 @@ def test_13_rate_limits(server):
     assert server.post("auth/forgot", {"email": "a@example.com"}).status_code == 429
 
 
+def test_13_typos_and_taken_names_do_not_lock_out(server):
+    server.account()
+    for _ in range(10):
+        assert server.register(city="", email="neu@example.com").status_code == 422
+    for _ in range(3):
+        assert server.register(email="neu@example.com").status_code == 409
+    assert server.register(username="Anders", email="neu@example.com").status_code == 202
+
+
 def test_13_mails_per_address_are_limited(server):
     """Also when the requests come from many addresses; known and unknown ones read the same."""
     server.account()  # one mail
