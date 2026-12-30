@@ -1,6 +1,6 @@
 # Cego online: architecture
 
-Goal: play Cego in the browser against three computer players, later with friends.
+Goal: play Cego in the browser against three computer players or with friends.
 
 ## Layers
 
@@ -10,10 +10,11 @@ frontend/  React + Vite + TypeScript     shows views, sends actions
 backend/app/
   api/      routes, request schema, error codes
   accounts/ registration, sessions, mail links
-  games/    games, seats, storage (in memory)
+  games/    solo games (in memory)
+  tables/   games with others: lobby, seats, turn limits, stored move by move
   bots/     computer players
   cego/     pure rules engine, no web code
-  db/       SQLite, accounts only so far
+  db/       SQLite: accounts, tables, moves, results
 ```
 
 Each layer only uses the ones below it.
@@ -23,7 +24,10 @@ Each layer only uses the ones below it.
 1. **The server is authoritative.** It shuffles, checks the rules and lists the legal actions. The frontend has no rules of its own.
 2. **Every state leaves through `view_for(state, seat)`.** Other hands and the blind never reach the browser.
 3. **A seat is a human or a bot.** Both get the same view and legal actions, so bots cannot cheat and friends can take their seats.
-4. **`apply(state, action) -> (state, events)`** returns a new state. The frontend replays the events; WebSockets can later push the same ones.
+5. **Each player is seat 0 in their own browser.** `tables/rotate.py` turns views and events, so the frontend
+   needs no other idea of "you".
+4. **`apply(state, action) -> (state, events)`** returns a new state. The frontend replays the events; at shared
+   tables server-sent events push the same ones.
 
 ## Frontend
 
@@ -74,10 +78,18 @@ The view holds only what the seat may see: its hand, hand sizes, `dealer`, `vorh
 `specs/multiplayer/spec.md` has the rules and the API (`/api/auth/*`, `/api/me`). Passwords are Argon2id hashes;
 session and mail tokens are random and stored as SHA-256 hashes. Changes are accepted as JSON only, which a
 foreign page cannot send. The database is created on first use, so solo play and training never touch it.
-The pages are in `frontend/src/account/`. Games do not know about accounts yet.
+The pages are in `frontend/src/account/`. Solo games know nothing about accounts.
 
 On AWS the database is on its own volume with daily snapshots and mail goes through SES
 (`infra/data.tf`, `infra/mail.tf`).
+
+## Tables
+
+`tables/service.py` keeps running tables in memory behind one lock and writes every move to the database; a
+table is rebuilt from its secret seed and the moves. A clock task (`main.py`, twice a second) applies the turn
+limits and lets bots play for who is away. This needs **one server process**. The browser side is
+`frontend/src/tables/` (lobby, waiting room) and the live part of `useGame.ts`. Rules and API:
+`specs/multiplayer/spec.md`.
 
 ## Engine
 
@@ -94,13 +106,12 @@ On AWS the database is on its own volume with daily snapshots and mail goes thro
 
 The complete rules of [regeln-simonswald.md](regeln-simonswald.md), including its marked assumptions, are playable against three computer players.
 Games live in memory: a server restart loses them. The browser keeps the game id for the tab, so a reload resumes.
-Accounts can be created; nobody plays with them yet.
+With an account, up to four people play at one table.
 Not built: penalties for violations, taking back the Halbe card, browsing old tricks beyond the last one.
 
 ## Next steps
 
-1. Play against each other: lobby, invite link, seats, push by server-sent events.
-2. History and ranking.
-3. Stronger bots (they remember no played cards).
+1. History and ranking.
+2. Stronger bots (they remember no played cards).
 
 None of these should need changes to the rules engine.

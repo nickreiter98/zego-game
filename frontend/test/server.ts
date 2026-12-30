@@ -45,7 +45,7 @@ export function fakeServer(script: { create?: Answer[]; act?: Answer[]; read?: A
     const answer = queue?.shift();
     if (!answer) throw new Error(`no answer scripted for ${method} ${url}`);
     if (answer === 'down') throw new TypeError('Failed to fetch');
-    if ('status' in answer) return json(answer.status, answer.detail ? { detail: answer.detail } : null);
+    if (!('view' in answer) && 'status' in answer) return json(answer.status, answer.detail ? { detail: answer.detail } : null);
     return json(200, answer);
   });
   return {

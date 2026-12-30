@@ -5,6 +5,9 @@ import { call, Profile } from './api';
 import { Field, Form, Frame } from './Frame';
 import { AddressFields } from './Register';
 
+/** Where to go once signed in, for someone who followed a link to a table. */
+export const RETURN_TO = 'cego.next';
+
 export default function Konto() {
   const [profile, setProfile] = useState<Profile | null>();  // undefined: not asked yet
   const [note, setNote] = useState('');
@@ -33,6 +36,11 @@ export default function Konto() {
           setProfile(await call<Profile>('POST', '/api/auth/login', fields));
           setNote('');
           setError('');
+          const back = sessionStorage.getItem(RETURN_TO);
+          if (back) {
+            sessionStorage.removeItem(RETURN_TO);
+            location.hash = back;
+          }
         }}>
           <Field name="login" label="Nutzername oder E-Mail" autoComplete="username" />
           <Field name="password" label="Passwort" type="password" autoComplete="current-password" />
@@ -45,7 +53,7 @@ export default function Konto() {
   return (
     <Frame title={`Servus, ${profile.username}`}>
       {note && <p className="note" role="status">{note}</p>}
-      <p>Angemeldet mit {profile.email}. Das Spielen gegen andere folgt bald.</p>
+      <p>Angemeldet mit {profile.email}. <a href="#lobby">Zur Lobby: gegen andere spielen</a></p>
 
       <h2>Anschrift</h2>
       <Form submit="Speichern" send={async (fields) => {

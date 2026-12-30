@@ -28,11 +28,16 @@ export type View = {
   bidding: Bidding | null; declarer: number | null; contract: Contract | null;
   shown: number[]; open_hand: OpenHand | null; trick: Play[]; last_trick: Trick | null; tricks_won: number[];
   legal_actions: Action[]; result: Result | null;
-  round: number; totals: number[]; history: Round[]; game_over: boolean;
+  round: number; rounds?: number; totals: number[]; history: Round[]; game_over: boolean;
 };
 /** Resi's part of an exercise. */
 export type Lesson = { say: string; step: number; steps: number; done: boolean; expected: Action | null };
-export type Game = { id: string; version: number; view: View; events: GameEvent[]; lesson?: Lesson };
+/** At a table with other people: recent events by version, who is who, and who is missing or ready. */
+export type Batch = { version: number; round: number; events: GameEvent[] };
+export type Game = {
+  id: string; version: number; view: View; events: GameEvent[]; lesson?: Lesson;
+  log?: Batch[]; names?: string[]; away?: boolean[]; ready?: boolean[]; status?: 'playing' | 'finished' | 'aborted';
+};
 export type Card = { id: number; name: string; img: string };
 
 export const NAMES = ['Du', 'Resi', 'Bärbel', 'Xaver'];  // counter-clockwise: you, right, top, left

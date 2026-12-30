@@ -1,4 +1,6 @@
 // Original portraits of the three opponents and you: Bollenhut, black hat, bridal Schäppel, red waistcoat.
+import { NAMES } from '../api';
+
 const face = (hair: string) => (
   <>
     <path d="M10 60c2-14 12-18 20-18s18 4 20 18z" fill="#1d1a1a" />
@@ -12,9 +14,14 @@ const face = (hair: string) => (
 
 const pompoms = [[20, 17], [30, 13], [40, 17], [25, 10], [35, 10], [30, 19]];
 
-export default function Avatar({ seat }: { seat: number }) {
+/** Resi, Bärbel and Xaver keep their faces wherever they sit; other people get their initial. */
+export default function Avatar({ seat: at, name = NAMES[at] }: { seat: number; name?: string }) {
+  const seat = at === 0 ? 0 : NAMES.indexOf(name);
   return (
     <svg viewBox="0 0 60 60" aria-hidden="true">
+      {seat < 0 && <text x="30" y="41" textAnchor="middle" fontSize="30" fontWeight="700" fill="#2b180c">
+        {name.slice(0, 1).toUpperCase()}
+      </text>}
       {seat === 1 && <>
         {face('#7a3b12')}
         <path d="M22 46l8 12 8-12z" fill="#fff" />
