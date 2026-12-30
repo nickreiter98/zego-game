@@ -5,9 +5,9 @@ import type { Quiz as QuizData } from '../quizzes';
 import { Cards, useFaces } from './figures';
 import Resi from './Resi';
 
-type Props = { chapter: number; quiz: QuizData; onPassed: () => void };
+type Props = { chapter: number; quiz: QuizData };
 
-export default function Quiz({ chapter, quiz, onPassed }: Props) {
+export default function Quiz({ chapter, quiz }: Props) {
   const key = `cego.training.quiz.${chapter}`;  // the question reached, kept across switching and reload
   const [index, setIndex] = useState(() => Number(sessionStorage.getItem(key) ?? 0));
   const [picked, setPicked] = useState<string | null>(null);
@@ -20,11 +20,6 @@ export default function Quiz({ chapter, quiz, onPassed }: Props) {
     sessionStorage.setItem(key, String(to));
     setIndex(to);
     setPicked(null);
-  }
-
-  function pick(label: string) {
-    setPicked(label);
-    if (last && label === question.right) onPassed();
   }
 
   if (!question) return (
@@ -46,7 +41,7 @@ export default function Quiz({ chapter, quiz, onPassed }: Props) {
           return (
             <button key={label} type="button" className={card ? 'pick' : 'wood'} disabled={solved}
               aria-pressed={picked === label} aria-label={card ? germanName(card) : undefined}
-              onClick={() => pick(label)}>
+              onClick={() => setPicked(label)}>
               {face ? <img src={face.img} alt="" /> : label}
             </button>
           );

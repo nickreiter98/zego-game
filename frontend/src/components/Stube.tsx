@@ -1,5 +1,5 @@
 // The table of the Stube, for play and for exercises. The server decides everything; this only shows views and sends actions.
-import { ReactNode, useEffect, useState } from 'react';
+import { ReactNode, useState } from 'react';
 import Forms from './Forms';
 import Hand from './Hand';
 import OpenCards from './OpenCards';
@@ -17,7 +17,7 @@ const HINTS: Record<string, string> = { bid: 'Deine Ansage:', discard: 'Drücke 
 type Props = {
   nav: ReactNode;
   /** An exercise of the training instead of the game. Give each its own `key`. */
-  exercise?: { name: string; contents: ReactNode; onDone: () => void; onNext: () => void; next?: string };
+  exercise?: { name: string; contents: ReactNode; onNext: () => void; next?: string };
   /** The free round of the training: a normal game with Resi's hint. `back` leads to the chapter. */
   free?: { back: string };
 };
@@ -30,7 +30,6 @@ export default function Stube({ nav, exercise, free }: Props) {
   const [sheet, setSheet] = useState(false);
   const [forms, setForms] = useState(false);
   const done = !!game?.lesson?.done && activity === 'idle';
-  useEffect(() => { if (done) exercise?.onDone(); }, [done]);
 
   if (!game || !shown) {
     return (

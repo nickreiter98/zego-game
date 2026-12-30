@@ -2,8 +2,7 @@
 import { ReactNode } from 'react';
 import { Bars, Cards, Exchange, Figure, Flow, Seats, Tip } from './components/figures';
 
-/** `exercise`: the tick comes from passing the exercise; without it, from reading on with "Weiter". */
-export type Chapter = { part: string; title: string; say: string; body: ReactNode; exercise?: boolean };
+export type Chapter = { part: string; title: string; say: string; body: ReactNode };
 
 const BASICS = 'Grundlagen';
 const GAMES = 'Die Spiele';
@@ -40,7 +39,7 @@ export const CHAPTERS: Chapter[] = [
     </>,
   },
   {
-    part: BASICS, title: 'Die Karten und ihre Werte', exercise: true,
+    part: BASICS, title: 'Die Karten und ihre Werte',
     say: '54 Karten: 22 Trümpfe und viermal acht Farbkarten.',
     body: <>
       <h3>Die 22 Trümpfe</h3>
@@ -81,7 +80,7 @@ export const CHAPTERS: Chapter[] = [
     </>,
   },
   {
-    part: BASICS, title: 'Reihum: Geben und Stechen', exercise: true,
+    part: BASICS, title: 'Reihum: Geben und Stechen',
     say: 'Bei uns geht alles rechtsherum, also gegen den Uhrzeigersinn.',
     body: <>
       <h3>Die Richtung</h3>
@@ -110,7 +109,7 @@ export const CHAPTERS: Chapter[] = [
     </>,
   },
   {
-    part: BASICS, title: 'Zählen', exercise: true,
+    part: BASICS, title: 'Zählen',
     say: 'Gezählt wird immer zu zweit. Das klingt komisch, geht aber flott.',
     body: <>
       <h3>Zwei zusammen</h3>
@@ -164,7 +163,7 @@ export const CHAPTERS: Chapter[] = [
     </>,
   },
   {
-    part: GAMES, title: 'Cego und der Leger', exercise: true,
+    part: GAMES, title: 'Cego und der Leger',
     say: 'Das ist das Spiel, das du am häufigsten siehst. Es hat dem Ganzen den Namen gegeben.',
     body: <>
       <h3>So läuft ein Cego</h3>
@@ -337,7 +336,7 @@ export const CHAPTERS: Chapter[] = [
     </>,
   },
   {
-    part: TABLE, title: 'Deine erste Runde', exercise: true,
+    part: TABLE, title: 'Deine erste Runde',
     say: 'Jetzt kennst du alles Wichtige. Noch ein paar Kniffe, dann setzt du dich her.',
     body: <>
       <h3>Als Spielmacher</h3>
